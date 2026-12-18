@@ -280,7 +280,12 @@ def apply_variants(props, cfg, link):
     if link in props:
         merge(out, apply_variants(props[link], cfg, link))
     for var, val in props.get('product_variables', {}).items():
-        if cfg.flags.get(var):
+        v = cfg.flags.get(var)
+        if v:
+            if not isinstance(v, bool):
+                # value variables: "-DPLATFORM_SDK_VERSION=%d"
+                val = {k: [x.replace('%d', str(v)).replace('%s', str(v)) for x in l]
+                       if isinstance(l, list) else l for k, l in val.items()}
             merge(out, apply_variants(val, cfg, link))
     return out
 

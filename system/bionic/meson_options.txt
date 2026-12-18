@@ -1,0 +1,1 @@
+option('icu4x', type: 'string', description: 'path to libicu4x_bionic.a')

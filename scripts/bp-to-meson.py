@@ -26,6 +26,47 @@ DEFAULT_C_STD = 'gnu23'      # build/soong/cc/config/global.go
 DEFAULT_CPP_STD = 'gnu++20'
 ALWAYS_HEADERS = ['libc_headers']
 
+# build/soong/cc/config/global.go: flags around each module's own cflags.
+# (Flags also used by other ports live in scripts/meson/android-platform-*.ini.)
+GLOBAL_CFLAGS = ['-Wall', '-Wextra', '-Wpointer-arith', '-Wunguarded-availability',
+    '-Werror=bool-operation', '-Werror=date-time', '-Werror=format-security',
+    '-Werror=int-conversion', '-Werror=multichar', '-Werror=pragma-pack',
+    '-Werror=pragma-pack-suspicious-include', '-Werror=sizeof-array-div',
+    '-Werror=sizeof-pointer-memaccess', '-Werror=string-plus-int',
+    '-Werror=unreachable-code-loop-increment', '-Wno-error=deprecated-declarations',
+    '-Wno-c99-designator', '-Wno-gnu-folding-constant', '-Wno-inconsistent-missing-override',
+    '-Wno-error=reorder-init-list', '-Wno-reorder-init-list',
+    '-Werror=non-virtual-dtor', '-Werror=address', '-Werror=sequence-point',
+    '-Werror=implicit-function-declaration']
+GLOBAL_CPPFLAGS = ['-Wimplicit-fallthrough', '-Wno-gnu-include-next']
+GLOBAL_ASFLAGS = ['-D__ASSEMBLY__']
+NO_OVERRIDE_CFLAGS = ['-Werror=address-of-temporary', '-Werror=dangling',
+    '-Werror=format-insufficient-args', '-Werror=fortify-source',
+    '-Werror=incompatible-function-pointer-types', '-Werror=int-in-bool-context',
+    '-Werror=int-to-pointer-cast', '-Werror=null-dereference', '-Werror=return-type',
+    '-Werror=xor-used-as-pow', '-Wno-missing-field-initializers', '-Wno-packed-non-pod',
+    '-Wno-error=tautological-constant-compare', '-Wno-implicit-int-float-conversion',
+    '-Wno-tautological-overlap-compare', '-Wno-deprecated-copy',
+    '-Wno-zero-as-null-pointer-constant', '-Wno-deprecated-anon-enum-enum-conversion',
+    '-Wno-deprecated-enum-enum-conversion', '-Wno-error=pessimizing-move',
+    '-Wno-non-c-typedef-for-linkage', '-Wno-align-mismatch',
+    '-Wno-error=unused-but-set-parameter', '-Wno-error=deprecated',
+    '-Wno-error=invalid-offsetof', '-Wno-nontrivial-memcall', '-Wno-invalid-specialization',
+    '-Wno-unterminated-string-initialization', '-Wno-implicit-int-conversion-on-negation',
+    '-Wno-default-const-init-field-unsafe', '-Wno-default-const-init-var-unsafe',
+    '-Wno-preferred-type-bitfield-enum-conversion', '-Wno-implicit-enum-enum-cast',
+    '-Wno-character-conversion', '-Wno-error=uninitialized-const-pointer',
+    '-Wno-incompatible-pointer-types', '-Wno-c2y-extensions', '-Wno-vla-cxx-extension',
+    '-Wno-cast-function-type-mismatch', '-Wno-error=unused-but-set-variable']
+EXTERNAL_CFLAGS = ['-Wno-enum-compare', '-Wno-enum-compare-switch',
+    '-Wno-null-pointer-arithmetic', '-Wno-null-pointer-subtraction',
+    '-Wno-string-concatenation', '-Wno-deprecated-non-prototype', '-Wno-unused',
+    '-Wno-unused-but-set-variable', '-Wno-deprecated', '-Wno-tautological-constant-compare']
+NO_OVERRIDE_EXTERNAL_CFLAGS = ['-Wno-format-insufficient-args', '-Wno-misleading-indentation',
+    '-Wno-unused', '-Wno-unused-parameter', '-Wno-unused-but-set-parameter',
+    '-Wno-unused-variable', '-Wno-unqualified-std-cast-call', '-Wno-array-parameter',
+    '-Wno-gnu-offsetof-extensions', '-Wno-pessimizing-move', '-Wno-pointer-to-int-cast']
+
 
 def ident(name):
     return re.sub(r'[^A-Za-z0-9_]', '_', name)
@@ -135,7 +176,7 @@ class Gen:
             if m:
                 tool = self.mods[m.group(1)]
                 main = tool[2].get('main') or tool[2]['srcs'][0]
-                args += ['python3', os.path.normpath(os.path.join(tool[1], main))]
+                args += ['python3', '@TOOL@' + os.path.normpath(os.path.join(tool[1], main))]
             elif tok == '$(in)':
                 args += ['@INPUT@']
             elif tok == '$(out)':
@@ -143,8 +184,10 @@ class Gen:
             else:
                 args.append(tok)
         var = 'gen_' + ident(name)
+        cmdl = '[' + ', '.join("files(%s)" % q(x[6:]) if x.startswith('@TOOL@') else q(x)
+                               for x in args) + ']'
         self.out.append('%s = custom_target(%s,\n  input: %s,\n  output: %s,\n  command: %s,%s)\n' % (
-            var, q(name), qlist(inputs, '  '), q(p['out'][0]), qlist(args, '  '),
+            var, q(name), qlist(inputs, '  '), q(p['out'][0]), cmdl,
             '\n  capture: true,' if capture else ''))
         self.gens[name] = var
         return var
@@ -191,14 +234,27 @@ class Gen:
             cstd = 'gnu2y'
         if cppstd == 'experimental':
             cppstd = 'gnu++2b'
-        c = ['-std=' + cstd] + m.get('cflags', []) + m.get('conlyflags', []) + inc
-        cpp = ['-std=' + cppstd] + m.get('cflags', []) + m.get('cppflags', []) + inc
-        asm = m.get('asflags', []) + inc
+        m = dict(m)
+        for k in ('cflags', 'conlyflags', 'cppflags', 'asflags'):
+            # a flag string may hold several arguments ("-include foo.h")
+            m[k] = [a for f in m.get(k, []) for a in f.split()]
+        ext = m.get('_dir', '').startswith(('external/', 'vendor/', 'hardware/'))
+        pre = GLOBAL_CFLAGS + (EXTERNAL_CFLAGS if ext else [])
+        post = NO_OVERRIDE_CFLAGS + (NO_OVERRIDE_EXTERNAL_CFLAGS if ext else [])
+        c = ['-std=' + cstd] + pre + m.get('cflags', []) + m.get('conlyflags', []) + post
+        cpp = (['-std=' + cppstd] + pre + GLOBAL_CPPFLAGS + m.get('cflags', []) +
+               m.get('cppflags', []) + post)
+        if m.get('stl') == 'none':
+            cpp.append('-nostdinc++')
+        asm = GLOBAL_ASFLAGS + m.get('asflags', [])
         return c, cpp, asm
 
     def static_lib_body(self, var, name, m, whole):
         srcs = self.sources(m)
         norm, sysd = self.includes(m)
+        # Soong's include_build_directory (default true): the module's own dir
+        if m.get('include_build_directory', True) and m.get('_dir'):
+            norm = norm + [m['_dir']] if m['_dir'] not in norm else norm
         c, cpp, asm = self.args(m, None)
         incs = '[include_directories(%s), include_directories(%s, is_system: true)]' % (
             qlist(norm, '  '), qlist(sysd, '  '))
@@ -256,7 +312,7 @@ class Gen:
         whole = [v for v in (self.static(x) for x in m.get('whole_static_libs', [])) if v]
         static = [v for v in (self.static(x) for x in m.get('static_libs', [])) if v]
         self.static_lib_body(var + '_objs', name + '_objs', m, whole)
-        link = ["'-nostdlib'"] + [q(x) for x in m.get('ldflags', [])]
+        link = ["'-nostdlib'"] + [q(a) for x in m.get('ldflags', []) for a in x.split()]
         deps = []
         vs = m.get('version_script')
         if vs:
@@ -301,7 +357,7 @@ class Gen:
         objs = [self.obj(o) for o in m.get('objs', [])]
         self.static_lib_body(var + '_lib', name, m, [])
         self.out.append('%s = custom_target(%s,\n  input: [%s_lib%s],\n  output: %s,\n'
-                        "  command: [ld_r, '-r', '-o', '@OUTPUT@', '--whole-archive', '@INPUT@'])\n" % (
+                        "  command: [ld_r, '-r', '-o', '@OUTPUT@', '--whole-archive', '@INPUT@'],\n  build_by_default: true)\n" % (
             var, q(name + '.o'), var, ''.join(', ' + o for o in objs), q(name + '.o')))
         return var
 

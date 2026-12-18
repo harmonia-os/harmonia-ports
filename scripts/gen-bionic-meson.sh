@@ -12,11 +12,12 @@ for f in build/soong/Android.bp bionic/libc/Android.bp bionic/libm/Android.bp \
 	bionic/tools/Android.bp external/scudo/Android.bp external/gwp_asan/Android.bp \
 	external/arm-optimized-routines/Android.bp external/llvm-libc/Android.bp \
 	build/make/tools/fs_config/Android.bp system/core/libcutils/Android.bp \
-	system/core/property_service/libpropertyinfoparser/Android.bp; do
+	system/core/property_service/libpropertyinfoparser/Android.bp system/logging/liblog/Android.bp external/google-highway/Android.bp; do
 	B="$B --bp $f"
 done
 cd "$TOP"
 python3 -I "$HERE/bp-to-meson.py" --top . --arch "$ARCH" $B \
+	--flag platform_sdk_version=36 \
 	--external libicu4x_bionic --external libbionic_panic_abort --external liblibc_alloc_rust \
 	--object crtbegin_so --object crtend_so --object crtbegin_dynamic \
 	--object crtbegin_static --object crtend_android \

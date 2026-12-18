@@ -114,7 +114,6 @@ if [ "\$LINK" = "1" ]; then
     --target=${TRIPLE}${API_LEVEL} \\
     --sysroot="$SYSROOT" \\
     -stdlib=libc++ \\
-    -isystem "$SYSROOT/usr/include/c++/v1" \\
     -fuse-ld=lld \\
     -rtlib=compiler-rt \\
     -unwindlib=libunwind \\
@@ -127,7 +126,6 @@ else
     --target=${TRIPLE}${API_LEVEL} \\
     --sysroot="$SYSROOT" \\
     -stdlib=libc++ \\
-    -isystem "$SYSROOT/usr/include/c++/v1" \\
     "\$@"
 fi
 EOF

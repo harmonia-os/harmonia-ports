@@ -42,8 +42,16 @@ build() {
 		RUSTC_BOOTSTRAP=1 rustc $flags --crate-type rlib --crate-name $rt \
 			-C metadata=$rt --out-dir "$srcdir"/rust/target "$srcdir"/$rt.rs
 	done
-	printf '#![no_std]\nextern crate icu4x_bionic;\nextern crate bionic_panic_abort;\nextern crate libc_alloc_rust;\n' \
-		> generated_rust_staticlib.rs
+	# The prebuilt core is built for unwinding; with panic=abort its
+	# personality routine is never called, so a no-op satisfies the link.
+	cat > generated_rust_staticlib.rs <<-'EOS'
+	#![no_std]
+	extern crate icu4x_bionic;
+	extern crate bionic_panic_abort;
+	extern crate libc_alloc_rust;
+	#[no_mangle]
+	pub extern "C" fn rust_eh_personality() {}
+	EOS
 	RUSTC_BOOTSTRAP=1 rustc $flags --crate-type staticlib \
 		--crate-name generated_rust_staticlib -C metadata=generated_rust_staticlib \
 		--extern icu4x_bionic="$srcdir"/rust/target/libicu4x_bionic.rlib \

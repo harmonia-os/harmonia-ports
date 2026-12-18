@@ -1,0 +1,30 @@
+# Hand-written part of bionic's build; prepare() appends bionic-$CARCH.meson,
+# which scripts/bp-to-meson.py generated from the Android.bp files.
+project('bionic', 'c', 'cpp',
+  version: '17.0.0',
+  default_options: ['warning_level=0', 'b_staticpic=true', 'b_asneeded=false'])
+
+cc = meson.get_compiler('c')
+arch = host_machine.cpu_family()
+triple = arch + '-linux-android'
+
+# Linker for cc_object (ld -r)
+ld_r = find_program(triple + '-ld')
+
+# compiler-rt and libunwind come with the clang toolchain, as in Soong
+resdir = run_command(cc.cmd_array() + ['-print-resource-dir'], check: true).stdout().strip()
+rtdir = resdir / 'lib' / 'linux'
+# (link arguments: archive paths)
+ext_libclang_rt_builtins = rtdir / 'libclang_rt.builtins-' + arch + '-android.a'
+ext_libunwind_exported = rtdir / arch / 'libunwind-exported.a'
+
+# Rust: ICU4X tables plus the no_std panic/alloc runtime, one archive
+ext_libicu4x_bionic = get_option('icu4x')
+ext_libbionic_panic_abort = []  # in libicu4x_bionic.a
+ext_liblibc_alloc_rust = []
+
+# bionic is built against its own headers only; the toolchain wrapper's
+# -stdlib=libc++ is unused here.
+add_project_arguments('-nostdlibinc', '-Wno-unused-command-line-argument',
+  language: ['c', 'cpp'])
+
