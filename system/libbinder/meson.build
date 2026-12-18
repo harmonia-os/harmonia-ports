@@ -41,8 +41,10 @@ libbinder = shared_library('binder',
     '-DLIBBINDER_DEFER_BC_REQUEST_FREEZE_NOTIFICATION',
     '-DLIBBINDER_FREEZE_USE_FLUSH_EAGERLY',
   ],
-  link_args: ['-Wl,--version-script=' + meson.current_source_dir() / 'libbinder.map'],
-  dependencies: [dependency('liblog'), dependency('libbase'), dependency('libcutils'),
+  # libbase is linked statically, as upstream does (static_libs: ["libbase"]).
+  link_args: ['-Wl,--version-script=' + meson.current_source_dir() / 'libbinder.map',
+              meson.get_external_property('sys_root') / 'usr/lib/libbase.a'],
+  dependencies: [dependency('liblog'), dependency('libbase').partial_dependency(compile_args: true), dependency('libcutils'),
                  dependency('libutils'), dependency('libvndksupport')],
   install: true)
 

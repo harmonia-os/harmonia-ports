@@ -1,0 +1,54 @@
+# Android vendor interface (VINTF) library, built without Soong.
+pkgname=libvintf
+pkgver=17.0.0
+pkgrel=0
+_vintf=552599a073fd71106dabba9e97de11897aaba243    # harmonia-os android_system_libvintf, harmonia-main
+_gki=968142477afa61c98b9f7a1b9f4cce2d1ed5ca91      # AOSP platform/packages/modules/Gki
+_apex=8fd95b3592555da3403116752b674138eadd9a7e     # harmonia-os android_system_apex, harmonia-main
+_aidl=9a94664f74536bf28010207fd1804b04c6435e2c     # AOSP platform/system/tools/aidl
+_hidl=5d0e05e6535fea94a674a359102bdd42944714f4     # AOSP platform/system/tools/hidl
+pkgdesc="Android vendor interface (VINTF) library"
+url="https://github.com/harmonia-os/android_system_libvintf"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog libbase libselinux libtinyxml2 zlib"
+makedepends="liblog libbase libselinux libtinyxml2 zlib"
+options="!check"
+source="
+	libvintf-$_vintf.tar::git+https://github.com/harmonia-os/android_system_libvintf#commit=$_vintf&path=*.cpp,*.h,include
+	gki-libkver-$_gki.tar::git+https://android.googlesource.com/platform/packages/modules/Gki#commit=$_gki&path=libkver
+	apex-infolist-$_apex.tar::git+https://github.com/harmonia-os/android_system_apex#commit=$_apex&path=apexd/apex-info-list-cpp
+	aidl-metadata-$_aidl.tar::git+https://android.googlesource.com/platform/system/tools/aidl#commit=$_aidl&path=metadata/include
+	hidl-metadata-$_hidl.tar::git+https://android.googlesource.com/platform/system/tools/hidl#commit=$_hidl&path=metadata/include
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/libvintf-$_vintf"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	android-meson \
+		-Dkver_dir="$srcdir/gki-libkver-$_gki/libkver" \
+		-Dapex_dir="$srcdir/apex-infolist-$_apex/apexd/apex-info-list-cpp" \
+		-Daidl_metadata_include="$srcdir/aidl-metadata-$_aidl/metadata/include" \
+		-Dhidl_metadata_include="$srcdir/hidl-metadata-$_hidl/metadata/include" \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+5b102598a1cc27c60f99cc5d1eabcde0c18af55e4db2b37892702aa968af1a279caee7bc252e2b92d181b7c81589332f5fb66d6b9c522a19dde01056d5409aa2  aidl-metadata-9a94664f74536bf28010207fd1804b04c6435e2c.tar
+86cb3e77afc763e9545167f80ec897f8a225e851c0d44372c12ba6cdbb254f843c7b6d525c066e330bd92fa31101f6bd8789cad57ff1948017b6c46acb0a79fa  apex-infolist-8fd95b3592555da3403116752b674138eadd9a7e.tar
+c20f248164df18544f42287b4b4ef5f829e21617eac7771949e6e0572f2348722e6853c5fa18aa319ec183679bcd01150b90ef85b27f0a9e9738f1a9b2094555  gki-libkver-968142477afa61c98b9f7a1b9f4cce2d1ed5ca91.tar
+ce02ef6c18b0414b6a3844d667b7e568dd53a3e4319f46c64e707701f209e9c9b8243942d99f3bf2ebf300402957116d30d3ad3e64383b5592ee547b852a66a2  hidl-metadata-5d0e05e6535fea94a674a359102bdd42944714f4.tar
+a4122674b41d20c363929ce7bceb046fc228fe2692202ab029b0dcbe03205e2823100543c1586abe885d54a13c71b47c73a23cabd97f608e540f4c84e5e9351e  libvintf-552599a073fd71106dabba9e97de11897aaba243.tar
+cddb74a4af83270d343d34cf5dc7adc89c4585a5fe289f35e4aeb74afb1ca2e5d77240e33fddd100c66d1bd51dc66b6a2db9cb25a07a73ab84123fdbcb813a32  meson.build
+97be8f34e5e20c042452b28db97d42db9e5f56dfc422d81696a4fc4ebe340aa661ef6b2c4a6cc292fff58080a4bafe3fe260f459aa91911e947f8098680f5b9d  meson_options.txt
+"

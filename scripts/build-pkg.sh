@@ -104,6 +104,14 @@ abuild-meson() {
 }
 export -f abuild-meson
 
+# Meson for Android platform components (system/ ports): adds Soong's ABI flags.
+ANDROID_MESON_CROSS="$TOOLS_DIR/meson/android-platform-${ARCH}.ini"
+export ANDROID_MESON_CROSS
+android-meson() {
+  abuild-meson --cross-file "$ANDROID_MESON_CROSS" "$@"
+}
+export -f android-meson
+
 WORKDIR="$BUILD_ROOT/work-${ARCH}/${PKG_PATH//\//_}"
 export startdir="$PKG_DIR"
 export srcdir="$WORKDIR/src"

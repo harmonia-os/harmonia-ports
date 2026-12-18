@@ -1,0 +1,4 @@
+option('kver_dir', type: 'string')
+option('apex_dir', type: 'string')
+option('aidl_metadata_include', type: 'string')
+option('hidl_metadata_include', type: 'string')

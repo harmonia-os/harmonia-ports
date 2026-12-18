@@ -1,0 +1,40 @@
+# SELinux library as shipped by Android (libselinux.so), built without Soong.
+pkgname=libselinux
+pkgver=17.0.0
+pkgrel=0
+_selinux=fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4   # LineageOS android_external_selinux, lineage-24.0
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9      # LineageOS android_system_core, lineage-24.0
+pkgdesc="SELinux library (Android build)"
+url="https://github.com/LineageOS/android_external_selinux"
+arch="x86_64 aarch64"
+license="custom:Public-Domain"
+depends="liblog pcre2"
+makedepends="liblog libbase libcutils pcre2"
+options="!check"
+source="
+	selinux-$_selinux.tar::git+https://github.com/LineageOS/android_external_selinux#commit=$_selinux&path=libselinux/include,libselinux/src,libselinux/exported.map.txt,libselinux/LICENSE,libsepol/include
+	core-packagelistparser-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libpackagelistparser
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/selinux-$_selinux/libselinux"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	android-meson -Dplp_dir="$srcdir/core-packagelistparser-$_core/libpackagelistparser" . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+8351484ee8ba30fec2b57c355cf2d480d7015789a0917d1626f28538148554157ec29ecf2fd430d21d53166677bd769769fc5a0d807e5413e64346733dd031e9  core-packagelistparser-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+36322f1b1ee55490aa4bd896bc48ecd46b20748f8bb1dea0f79b38de4a37e63eef49c72a59361b530e660f0b6ae328b96c36c75e72c297fa9ef9ff6fe5405fc9  selinux-fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4.tar
+7ffde253e030b4a8e988b80ec0d5a16280b2b29beb47eef1d9e12cf9d1949f0211894b42ef8c5c74a58357f26cd45723c6629f1000e2bc8a9ed74e5ec174ede4  meson.build
+ad0a0ff74387a02e7d4695681d70100289435e932a6782d1fd2d04c916a224fd075827993a7fb27acf1bc9b7e39ac13eeedaf4002ee4553fb7ed63b585703638  meson_options.txt
+"

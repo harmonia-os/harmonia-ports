@@ -1,0 +1,35 @@
+# TinyXML-2 as shipped by Android (libtinyxml2.so), built without Soong.
+pkgname=libtinyxml2
+pkgver=17.0.0
+pkgrel=0
+_tinyxml2=33ba115074c80a720826efffab1937d5b355c3b8   # AOSP platform/external/tinyxml2
+pkgdesc="TinyXML-2 XML parser (Android build)"
+url="https://android.googlesource.com/platform/external/tinyxml2"
+arch="x86_64 aarch64"
+license="Zlib"
+depends="liblog"
+makedepends="liblog"
+options="!check"
+source="
+	tinyxml2-$_tinyxml2.tar::git+https://android.googlesource.com/platform/external/tinyxml2#commit=$_tinyxml2&path=tinyxml2.cpp,tinyxml2.h,LICENSE.txt
+	meson.build
+	"
+builddir="$srcdir/tinyxml2-$_tinyxml2"
+
+prepare() {
+	cp "$srcdir"/meson.build .
+}
+
+build() {
+	android-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+10b71c25780161f8ae5790c12a168c8a67e527e48b84b205236404129ba35a8f16bdb546060740ba7ca95562041ec239bf2def06d40513d4143840c9e8170a45  tinyxml2-33ba115074c80a720826efffab1937d5b355c3b8.tar
+8c2d1f3362588789e9d21aa89e210468ae389027acbae49bbb717a1806c32d6b306e7d522a1dbf39d5c875cb94ee91705531365b12f57dedd3fd7eb50bef1a7e  meson.build
+"

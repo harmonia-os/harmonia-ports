@@ -14,7 +14,9 @@ fmtlib = static_library('fmt',
 
 liblog = dependency('liblog')
 
-libbase = shared_library('base',
+# Shared for consumers; static (with fmtlib) because libbinder and others link
+# libbase statically upstream and re-export its symbols.
+libbase = both_libraries('base',
   'chrono_utils.cpp',
   'cmsg.cpp',
   'file.cpp',
@@ -36,11 +38,12 @@ libbase = shared_library('base',
   cpp_args: ['-D_FILE_OFFSET_BITS=64'],
   dependencies: liblog,
   link_whole: fmtlib,
+  pic: true,
   install: true)
 
 install_subdir('include/android-base', install_dir: get_option('includedir'))
 install_subdir(fmtlib_dir / 'include/fmt', install_dir: get_option('includedir'))
 
 pkg = import('pkgconfig')
-pkg.generate(libbase, name: 'libbase', description: 'Android base library',
+pkg.generate(libbase.get_shared_lib(), name: 'libbase', description: 'Android base library',
   requires: 'liblog')

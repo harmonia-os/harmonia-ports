@@ -1,0 +1,37 @@
+# Android binder service managers, built without Soong.
+pkgname=servicemanager
+pkgver=17.0.0
+pkgrel=0
+_native=d4ca78aa950caed41e5656cf65bf9593d4d4710b   # harmonia-os android_frameworks_native, harmonia-main
+pkgdesc="Android binder context managers (servicemanager, vndservicemanager)"
+url="https://github.com/harmonia-os/android_frameworks_native"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbinder libvintf libselinux"
+makedepends="libbinder libvintf libselinux"
+options="!check"
+source="
+	native-servicemanager-$_native.tar::git+https://github.com/harmonia-os/android_frameworks_native#commit=$_native&path=cmds/servicemanager
+	meson.build
+	"
+builddir="$srcdir/native-servicemanager-$_native/cmds/servicemanager"
+
+prepare() {
+	cp "$srcdir"/meson.build .
+	sed -i 's#/system/bin/servicemanager#/usr/bin/servicemanager#' servicemanager.rc
+	sed -i 's#/vendor/bin/vndservicemanager#/usr/bin/vndservicemanager#' vndservicemanager.rc
+}
+
+build() {
+	android-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+ad20be4c81db62fc6981aff570ce0494cb2bc7f0f266e25848f7047ca9cd62aa1a0e10c3102c14fcd7043dc030b6fd29ae93d6df53cd016fdb40ca625a2fcd4f  native-servicemanager-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
+a895704703cc718b72fa4a813503a92de1dc3c622f153c4f057b1d9862ec60652649a40d3b4ccc1c70460c9ca9d7318b24355af75ec330043506e6b9df16d9ec  meson.build
+"

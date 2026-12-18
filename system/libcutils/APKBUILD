@@ -24,7 +24,7 @@ prepare() {
 }
 
 build() {
-	abuild-meson -Dasync_safe_dir="$srcdir/bionic-libc-$_bionic/libc/async_safe" . output
+	android-meson -Dasync_safe_dir="$srcdir/bionic-libc-$_bionic/libc/async_safe" . output
 	meson compile -C output
 }
 

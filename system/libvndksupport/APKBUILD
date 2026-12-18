@@ -21,7 +21,7 @@ prepare() {
 }
 
 build() {
-	abuild-meson . output
+	android-meson . output
 	meson compile -C output
 }
 

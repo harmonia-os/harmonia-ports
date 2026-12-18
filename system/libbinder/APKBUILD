@@ -27,7 +27,7 @@ prepare() {
 }
 
 build() {
-	abuild-meson . output
+	android-meson . output
 	meson compile -C output
 }
 
@@ -37,5 +37,5 @@ package() {
 
 sha512sums="
 695581f7fd8b7541efb0fa68d78789178d16eb330302be2aaa10cba40509667caeab6c998abd5988030bf445bdd6e5a75d0e87583cd550fe0822413beae50aa9  native-libbinder-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
-d479de1189f30faf47395693ef5c3cde386237e0ace653592c698a67985a397c7395372d40a82572a52e213495e35fc305e31a1203abeb8e39939ff73cf9d68a  meson.build
+e5cd94f0c2b8041b677caaedcf07bd9e4962384ada343e06a89bf15ce9c010cbed30e4b22173e06edb469f0b5bc32bc0446ef505d234629c0de8141187213960  meson.build
 "

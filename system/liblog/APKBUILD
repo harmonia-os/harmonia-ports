@@ -24,7 +24,7 @@ prepare() {
 }
 
 build() {
-	abuild-meson \
+	android-meson \
 		-Dlibbase_include="$srcdir/libbase-$_libbase/include" \
 		-Dcore_dir="$srcdir/core-$_core" \
 		. output
