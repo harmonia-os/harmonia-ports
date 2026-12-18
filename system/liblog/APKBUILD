@@ -1,0 +1,44 @@
+# Android logging library (liblog), built without Soong.
+pkgname=liblog
+pkgver=17.0.0
+pkgrel=0
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8   # LineageOS android_system_logging, lineage-24.0
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937   # AOSP platform/system/libbase
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9      # LineageOS android_system_core, lineage-24.0
+pkgdesc="Android logging library"
+url="https://android.googlesource.com/platform/system/logging"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+options="!check"
+source="
+	logging-$_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_logging&path=liblog
+	libbase-$_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_libbase&path=include
+	core-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libcutils/include,libutils/include,libutils/binder/include,libsystem/include
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/logging-$_logging/liblog"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	abuild-meson \
+		-Dlibbase_include="$srcdir/libbase-$_libbase/include" \
+		-Dcore_dir="$srcdir/core-$_core" \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+e49f618d8bb850a0e99e04615cae6463530af00fb0acf95be8ad79581d052f5556b1f7ab2bd5b5bdb6ac9313c6fc63dff8df0ce2bef28a9235f1b3c66e9b06c4  libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+d779101ebb1ca6eca6faf28dfb975f43cbf3197cec84857674ecd8e898560980cefbc2f1eacc496b0d23563a1bbf51f8b01a04622c5b4e0219712a933dbbed70  core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+2282a911659e62e3bfd1c1ec7a7a4afdef5eed97f0508784890725e78d45a5f16765aebd61e3a90c6801155ca76acbb67008785bbc644a95f90f7d10fb39bfd2  meson.build
+0f7c31a1c6058840530525a4228ad94e06bffc0a91c704ca0790b77730ea14559ed86f180f0591848051b32f7b9128a87bac04cef8a47bd6f397a87d1d816c89  meson_options.txt
+"

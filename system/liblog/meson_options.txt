@@ -1,0 +1,2 @@
+option('libbase_include', type: 'string')
+option('core_dir', type: 'string')
