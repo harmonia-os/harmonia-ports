@@ -1,6 +1,0 @@
-ro.product.vendor.brand=Harmonia
-ro.product.vendor.device=qemu
-ro.product.vendor.model=Harmonia QEMU
-ro.product.vendor.name=qemu
-ro.product.cpu.abilist=x86_64
-ro.product.cpu.abilist64=x86_64

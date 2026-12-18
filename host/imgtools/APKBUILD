@@ -37,7 +37,7 @@ source="
 	jsoncpp-$_jsoncpp.tar::git+$_aosp/external/jsoncpp#commit=$_jsoncpp
 	protobuf-$_protobuf.tar::git+$_aosp/external/protobuf#commit=$_protobuf&path=Android.bp,src,third_party,upb,upb_generator,python
 	abseil-cpp-$_abseil.tar::git+$_aosp/external/abseil-cpp#commit=$_abseil&path=Android.bp,absl
-	build-$_build.tar::git+$_los/android_build#commit=$_build&path=tools/releasetools
+	build-$_build.tar::git+$_los/android_build#commit=$_build&path=tools/releasetools,core/Makefile
 	avb-$_avb.tar::git+$_los/android_external_avb#commit=$_avb&path=Android.bp,avbtool.py,libavb,test/data/testkey_rsa4096.pem,test/data/testkey_rsa2048.pem
 	fec-$_fec.tar::git+$_aosp/external/fec#commit=$_fec
 	mkbootimg-$_mkbootimg.tar::git+$_aosp/system/tools/mkbootimg#commit=$_mkbootimg
@@ -87,6 +87,7 @@ package() {
 	rm -rf "$lib"
 	mkdir -p "$lib"
 	cp -r build-$_build/tools/releasetools "$lib"/releasetools
+	install -Dm644 build-$_build/core/Makefile "$lib"/build/core/Makefile
 	cp -r mkbootimg-$_mkbootimg "$lib"/mkbootimg
 	install -Dm644 avb-$_avb/avbtool.py "$lib"/avb/avbtool.py
 	cp -r avb-$_avb/test "$lib"/avb/test
@@ -154,7 +155,7 @@ f747b8c51735f63775a1b1039e6e625c34a2639b774a57bb96f6cd2055c1dc607e894583ed6e4a89
 8d92c9a99d1b0fb583e5426b52a99636a3708cfb49473661e1b09ea6d89ce5e48b8037090f84a7ef0802d454fddb0bfefbee639870d3d5562f67c14b6bfbf939  jsoncpp-97cca484243e0dadc1da054e63823a5ce7478e54.tar
 da33c0ebeb828f837da8ea1d48d54086a7be802023dfdaff434b7b28f3660aa0df4da1a0e802745c8e15c18fba9fef75e6d8d93ddd0f4d7407ee115e03e39825  protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
 57e08b614f2cd02644dd611e330e590b4ed7c07fd7517c05cf671c654d2b931a58060b48403cc7dca30a357590989d3181477797f0f7d04542eac17b67cb9a0f  abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
-b8b2c3e1c5cce8e1b313274371ddf68e343e3e5aa3a97913ef49db81aee7d3182e70c7d8c9a1b9742de37a46942f09cbb1c66ba656c5ea8cd657c0fa77cfa31e  build-90d006387398ae6899145e6531a304500cfa0f70.tar
+5d3fdcf4abf3452f727213db92306d5f7e96a9c61d9988e7132c4eef56ebf44700f7ce22c9c3ce79ee465e7cc877bfcd0fae4e480126299bc2245d0b72462207  build-90d006387398ae6899145e6531a304500cfa0f70.tar
 e2c9125c7ef1f559e480734772e9aeac82d30e3465e99130a8fcc5ed9ed4f7c09875940e6c14e1cba44b27c7cbf9cf57650bc788af89d44949a8477de028acfa  avb-01ecfc9c3df4fbe3e785185742f3313252e70a18.tar
 0335cc9a387e1afda5086c86bd9d55a29cae518190e7d632f4573c7159a5ca9bb7373bc9835eb347ac683284aba8205d526ac66c4ce68cb48dc9d23d8e9392e3  fec-90857deb7973c0ca24c79b9c1809fc9667f32c4f.tar
 45d0cd2ef6475210378d579cd6d55ce8ea7015622e0283b1aa248639f3bed2efa90cd04f42ae7d4c1cfb56fa692f0ce8db84bd4a86ec4c12a85dda8515ba8d27  mkbootimg-4a27dd13adf9846e12d585d6fe99a375ebb58396.tar
