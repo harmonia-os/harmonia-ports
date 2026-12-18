@@ -86,8 +86,10 @@ if [ "$REPACK" = "0" ] || [ ! -d "$pkgdir" ]; then
 	else
 		(cd "$builddir" && default_prepare)
 	fi
-	echo ">>> $pkgname: build()"
-	(cd "$builddir" && build)
+	if declare -f build >/dev/null; then
+		echo ">>> $pkgname: build()"
+		(cd "$builddir" && build)
+	fi
 	echo ">>> $pkgname: package()"
 	(cd "$builddir" && package)
 	case " ${options:-} " in

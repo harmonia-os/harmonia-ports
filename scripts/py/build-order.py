@@ -18,7 +18,7 @@ def read(path):
 def main():
     root = sys.argv[1]
     ports = {}
-    for repo in ("system", "main"):
+    for repo in ("system", "main", "device"):
         base = os.path.join(root, repo)
         for name in sorted(os.listdir(base)):
             apkbuild = os.path.join(base, name, "APKBUILD")
