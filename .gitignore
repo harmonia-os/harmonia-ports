@@ -4,3 +4,4 @@ src-cache/
 *.tar.gz
 *.cpio.gz
 *.img
+__pycache__/
