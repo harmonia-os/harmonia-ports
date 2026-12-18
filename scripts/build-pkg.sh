@@ -111,6 +111,8 @@ export pkgdir="$WORKDIR/pkg"
 
 # shellcheck disable=SC1090
 source "$PKG_DIR/APKBUILD"
+# shellcheck source=functions.sh
+source "$TOOLS_DIR/functions.sh"
 
 export builddir="${builddir:-$srcdir/${pkgname}-${pkgver}}"
 
@@ -118,62 +120,7 @@ if [ "$REPACK" = "0" ] || [ ! -d "$pkgdir" ]; then
   rm -rf "$WORKDIR"
   mkdir -p "$srcdir" "$pkgdir"
 
-  # Fetch sources (supports Alpine filename::url syntax)
-  for entry in $source; do
-    if [[ "$entry" == *"::"* ]]; then
-      fname="${entry%%::*}"
-      url="${entry#*::}"
-    else
-      url="$entry"
-      fname="${entry##*/}"
-    fi
-    if [[ "$url" == git+* ]]; then
-      # name.tar::git+URL#commit=SHA[&path=dir1,dir2]
-      # Deterministic snapshot: `git archive` of a pinned commit, uncompressed.
-      if [ ! -f "$SRCDEST/$fname" ]; then
-        frag="${url#*#}"; repo="${url%%#*}"; repo="${repo#git+}"
-        commit=$(sed -n 's/.*commit=\([0-9a-f]*\).*/\1/p' <<<"$frag")
-        paths=$(sed -n 's/.*path=\([^&]*\).*/\1/p' <<<"$frag" | tr ',' ' ')
-        [ -n "$commit" ] || { echo "git source without commit: $entry" >&2; exit 1; }
-        gtmp="$WORKDIR.git"
-        rm -rf "$gtmp"; git init -q "$gtmp"
-        echo "Fetching $repo@$commit..."
-        git -C "$gtmp" fetch -q --depth 1 "$repo" "$commit"
-        # shellcheck disable=SC2086
-        git -C "$gtmp" archive --format=tar --prefix="${fname%.tar}/" "$commit" $paths > "$SRCDEST/$fname.tmp"
-        rm -rf "$gtmp"
-        mv "$SRCDEST/$fname.tmp" "$SRCDEST/$fname"
-      fi
-      ln -sf "$SRCDEST/$fname" "$srcdir/$fname"
-    elif [[ "$url" == http://* || "$url" == https://* ]]; then
-      if [ ! -f "$SRCDEST/$fname" ]; then
-        echo "Fetching $url..."
-        curl -fSL "$url" -o "$SRCDEST/$fname.tmp"
-        mv "$SRCDEST/$fname.tmp" "$SRCDEST/$fname"
-      fi
-      ln -sf "$SRCDEST/$fname" "$srcdir/$fname"
-    else
-      cp -a "$PKG_DIR/$entry" "$srcdir/"
-    fi
-  done
-
-  # Verify sha512sums (Alpine abuild style)
-  if [ -n "${sha512sums:-}" ]; then
-    echo ">>> $pkgname: checking sha512sums"
-    (cd "$srcdir" && printf '%s\n' "$sha512sums" | sed '/^[[:space:]]*$/d' | sha512sum -c -)
-  fi
-
-  # Unpack source archives
-  for entry in $source; do
-    fname="${entry%%::*}"
-    fname="${fname##*/}"
-    case "$fname" in
-      *.tar.gz|*.tgz) tar -xzf "$srcdir/$fname" -C "$srcdir" ;;
-      *.tar.xz) tar -xJf "$srcdir/$fname" -C "$srcdir" ;;
-      *.tar.bz2) tar -xjf "$srcdir/$fname" -C "$srcdir" ;;
-      *.tar) tar -xf "$srcdir/$fname" -C "$srcdir" ;;
-    esac
-  done
+  fetch_verify_unpack
 
   default_prepare() {
     local p_args="${patch_args:--p1}"

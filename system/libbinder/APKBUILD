@@ -1,0 +1,41 @@
+# Android binder IPC library (libbinder), built without Soong.
+pkgname=libbinder
+pkgver=17.0.0
+pkgrel=0
+_native=d4ca78aa950caed41e5656cf65bf9593d4d4710b   # harmonia-os android_frameworks_native, harmonia-main
+pkgdesc="Android binder IPC library"
+url="https://github.com/harmonia-os/android_frameworks_native"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog libbase libcutils libutils libvndksupport"
+makedepends="liblog libbase libcutils libutils libvndksupport"
+options="!check"
+source="
+	native-libbinder-$_native.tar::git+https://github.com/harmonia-os/android_frameworks_native#commit=$_native&path=libs/binder/include,libs/binder/include_private,libs/binder/ndk/include_cpp,libs/binder/aidl,libs/binder/*.cpp,libs/binder/*.h,libs/binder/libbinder.map
+	meson.build
+	"
+builddir="$srcdir/native-libbinder-$_native/libs/binder"
+
+prepare() {
+	cp "$srcdir"/meson.build .
+	mkdir -p gen/include gen/src
+	for f in ConnectionInfo IClientCallback IServiceCallback IServiceManager \
+		Service ServiceWithMetadata ServiceDebugInfo IAccessor; do
+		aidl --lang=cpp -Iaidl \
+			--header_out gen/include -o gen/src aidl/android/os/$f.aidl
+	done
+}
+
+build() {
+	abuild-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+695581f7fd8b7541efb0fa68d78789178d16eb330302be2aaa10cba40509667caeab6c998abd5988030bf445bdd6e5a75d0e87583cd550fe0822413beae50aa9  native-libbinder-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
+d479de1189f30faf47395693ef5c3cde386237e0ace653592c698a67985a397c7395372d40a82572a52e213495e35fc305e31a1203abeb8e39939ff73cf9d68a  meson.build
+"

@@ -1,0 +1,50 @@
+# AIDL compiler for the build host, built without Soong.
+pkgname=aidl
+pkgver=17.0.0
+_aidl=9a94664f74536bf28010207fd1804b04c6435e2c      # AOSP platform/system/tools/aidl
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8   # LineageOS android_system_logging, lineage-24.0
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937   # AOSP platform/system/libbase
+_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed    # AOSP platform/external/fmtlib
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9      # LineageOS android_system_core, lineage-24.0
+_gtest=9bcfc87429e9a9e02ccf2b8424b748f05c4842a5     # AOSP platform/external/googletest
+source="
+	aidl-$_aidl.tar::git+https://android.googlesource.com/platform/system/tools/aidl#commit=$_aidl
+	logging-$_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_logging&path=liblog
+	libbase-src-$_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_libbase
+	fmtlib-$_fmtlib.tar::git+https://android.googlesource.com/platform/external/fmtlib#commit=$_fmtlib&path=include,src/format.cc,LICENSE
+	core-libcutils-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libcutils,libprocessgroup/include
+	googletest-$_gtest.tar::git+https://android.googlesource.com/platform/external/googletest#commit=$_gtest&path=googletest/include,googletest/src
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/aidl-$_aidl"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	host-meson \
+		-Dliblog_dir="$srcdir/logging-$_logging/liblog" \
+		-Dlibbase_dir="$srcdir/libbase-src-$_libbase" \
+		-Dfmtlib_dir="$srcdir/fmtlib-$_fmtlib" \
+		-Dcutils_include="$srcdir/core-libcutils-$_core/libcutils/include" \
+		-Dgtest_dir="$srcdir/googletest-$_gtest/googletest" \
+		. output
+	meson compile -C output
+}
+
+package() {
+	meson install -C output
+}
+
+sha512sums="
+b4950356688741d673a1996cf6bd6f0ce3e515f2e89745192ea833287bc89695860f994f83220a80e4cf05d7b4d42c9e07f0e8d52dd1df32f50f033c99701c45  aidl-9a94664f74536bf28010207fd1804b04c6435e2c.tar
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+bbda36c036eecb6c988535210c86a3e0591203b88710b493893c459d2b64be41cc62f6de5de50cf4f2e1fe0a72db5e60667d0f13d6919db2a87ece71fac4fe2d  libbase-src-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+c5f4fcc2ec8d033f3ce859e9db08c2201414962b539bc7d543f39ed70f8a85d0f0911647de17ecb679b53b093f85e653af8b31a34e61818885cfb977cda29f4c  fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+0a680d20f96e66225d68b25bc231b6caa470bf0409090d1ade2e6ce1c6005bf915663148b64012dc91e45105e9f97d2ebf280021cb76e46661a58e7591b9096d  core-libcutils-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+65c28cc5bcf816c38c538ddb4bf6fdded7d8f2f5d072c47feb351eb6d2fd40b9f5bf96ee532993f3907a960bd4bb852551f6449682c6430899f225441942753f  googletest-9bcfc87429e9a9e02ccf2b8424b748f05c4842a5.tar
+adf20393795116bea07d1edc8101a743ca7efc1a7f10e1d124c1fa8e883b626ff28fd0cd78b0e7781d0e70496cf8086703c697ccdbd1085f98726e6e447e761e  meson.build
+b6f533c10dd4cec8a04466ce2eb2303f93f4952a1747eebc39b2f179f9cc77cd03ce6e5e77ff65b799a1dfba275a4d23555002590dfa4f6c27b4c77368146d87  meson_options.txt
+"
