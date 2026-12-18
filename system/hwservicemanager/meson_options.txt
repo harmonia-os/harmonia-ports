@@ -1,0 +1,1 @@
+option('hidl_utils_dir', type: 'string')

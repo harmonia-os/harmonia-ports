@@ -1,0 +1,47 @@
+# Android HIDL service manager (hwservicemanager), built without Soong.
+pkgname=hwservicemanager
+pkgver=17.0.0
+pkgrel=0
+_hwsm=60271965cf6b055ed82b2e1ae0bf74b2c34a6af2       # AOSP platform/system/hwservicemanager
+_hidl=061055fc4dad78e5d25a77d9217001794656f16b       # AOSP platform/system/libhidl
+_hidltools=5d0e05e6535fea94a674a359102bdd42944714f4  # AOSP platform/system/tools/hidl
+pkgdesc="Android HIDL service manager"
+url="https://android.googlesource.com/platform/system/hwservicemanager"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libhidlbase libvintf libselinux openssl"
+makedepends="libhidlbase libvintf libselinux openssl"
+options="!check"
+source="
+	hwservicemanager-$_hwsm.tar::git+https://android.googlesource.com/platform/system/hwservicemanager#commit=$_hwsm
+	libhidl-transport-$_hidl.tar::git+https://android.googlesource.com/platform/system/libhidl#commit=$_hidl&path=transport
+	hidl-utils-$_hidltools.tar::git+https://android.googlesource.com/platform/system/tools/hidl#commit=$_hidltools&path=utils
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/hwservicemanager-$_hwsm"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+	sed -i 's#/system/system_ext/bin/hwservicemanager#/usr/bin/hwservicemanager#' hwservicemanager.rc
+	local root="$srcdir/libhidl-transport-$_hidl"
+	hidl-gen -R -p "$root" -r android.hidl:"$root"/transport -o gen -L c++-sources android.hidl.token@1.0
+	hidl-gen -R -p "$root" -r android.hidl:"$root"/transport -o gen -L c++-headers android.hidl.token@1.0
+}
+
+build() {
+	android-meson -Dhidl_utils_dir="$srcdir/hidl-utils-$_hidltools/utils" . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+79a5814bd8461d33f223c6444327d3e3c41c044695e03339b03b1fd48f3dccd6e9413b2a80a9d2860f7445257da69083aba84fedea804bdd84ae29fd5a5c5131  hidl-utils-5d0e05e6535fea94a674a359102bdd42944714f4.tar
+c504fc7f5836ee2a56cf38717a8cbf636d114b17ba0e9485875b58869ad0e3012a6884e13a31ed742292e41740401111d5ca1a088b27edd3ba4d36177a0ff31a  hwservicemanager-60271965cf6b055ed82b2e1ae0bf74b2c34a6af2.tar
+6a42884669602e80a8390d868b225aec5dc8baae38e27e2f77307d9df0959e8d8cde3727d8e58cbd050261138b96b4c0499d6f93693a621f6d08b4dfc168c5db  libhidl-transport-061055fc4dad78e5d25a77d9217001794656f16b.tar
+dbe6d9f426a5c05ee8f250be63388e66d65b4e758845f2db0e29cbdf2cb3427f2154576f17405779bf50746b47ebe11775cf092bedfae8e2b304a15767a9e165  meson.build
+f4fdf7262895b9b7b7d0b85d41afa25ab6b6a41eff3491197e0559b6e9be127ae5dbc1f470c652c53380da9a8c6c56c7567886cf76ac1ee4fb720b337570da45  meson_options.txt
+"

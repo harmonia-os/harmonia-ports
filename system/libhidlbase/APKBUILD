@@ -1,0 +1,51 @@
+# Android HIDL runtime (libhidlbase, with libhwbinder), built without Soong.
+pkgname=libhidlbase
+pkgver=17.0.0
+pkgrel=0
+_hidl=061055fc4dad78e5d25a77d9217001794656f16b       # AOSP platform/system/libhidl
+_hwbinder=2f5282448223b97c541181a5b94a05c2ac17ff17   # AOSP platform/system/libhwbinder
+_fmq=f727482ff0c6a26b4c64c5106c62c176415b2d81        # LineageOS android_system_libfmq, lineage-24.0
+pkgdesc="Android HIDL runtime library"
+url="https://android.googlesource.com/platform/system/libhidl"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog libbase libcutils libutils libvndksupport"
+makedepends="liblog libbase libcutils libutils libvndksupport"
+options="!check"
+source="
+	libhidl-$_hidl.tar::git+https://android.googlesource.com/platform/system/libhidl#commit=$_hidl&path=base,transport
+	libhwbinder-$_hwbinder.tar::git+https://android.googlesource.com/platform/system/libhwbinder#commit=$_hwbinder
+	libfmq-base-$_fmq.tar::git+https://github.com/LineageOS/android_system_libfmq#commit=$_fmq&path=base
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/libhidl-$_hidl"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+	for fq in android.hidl.base@1.0 android.hidl.manager@1.0 \
+		android.hidl.manager@1.1 android.hidl.manager@1.2; do
+		hidl-gen -R -p . -r android.hidl:transport -o gen -L c++-sources $fq
+		hidl-gen -R -p . -r android.hidl:transport -o gen -L c++-headers $fq
+	done
+}
+
+build() {
+	android-meson \
+		-Dhwbinder_dir="$srcdir/libhwbinder-$_hwbinder" \
+		-Dfmq_include="$srcdir/libfmq-base-$_fmq/base" \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+bdbad4661646366db3633dd100dba28ce32a8ed7fbe6de09059119952ad63fcec5dcec25259f6eeea625dac8542ae4153fcbba9bbcee3ea84b8a2aefe56fbcfd  libfmq-base-f727482ff0c6a26b4c64c5106c62c176415b2d81.tar
+71ea043be60feaf87b3a33c04b7d7c943d7ddf054883df69f7015ba0b15248b5ec6b32e79e2e00ff219c056ea2d46a75309f2fb723b1c753675567e6e0db18aa  libhidl-061055fc4dad78e5d25a77d9217001794656f16b.tar
+f1c4c0c34702218f920dd6ad27e13c36006ad6738cefb41c16ed01b2af9da75373baaecb74233aeb085402a6f24b79c716a96ab1283623438e46e1082d0a4434  libhwbinder-2f5282448223b97c541181a5b94a05c2ac17ff17.tar
+50d62e6f02e2e138afb75f4074142214de35208687926702efc1f5c29aa5a65804eeae682ca600d33a368bbd3ffc5759c145f84a388e85e8774c9d255f883f48  meson.build
+12e4a33c119599cc15bc09b6bd8484073658dad6845822ea4a2c2d58bfa80b691509ac38344458c47edbcb863482c45d1c93631c4f4491572c0eaf246c9bc465  meson_options.txt
+"
