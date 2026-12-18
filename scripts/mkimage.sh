@@ -5,10 +5,10 @@
 #
 # usage: mkimage.sh <device>
 #
-# The device tree lives in device/<vendor>/<device> (scripts/fetch-device.sh).
-# Its device.mk and BoardConfig.mk become misc_info.txt through the misc_info
-# rule of Android's core/Makefile (scripts/py/board-misc-info.py); stock
-# images named by BOARD_PREBUILT_<PARTITION>IMAGE come from its extract-files.sh.
+# device/<vendor>/<device>   the device tree (scripts/fetch-device.sh)
+#   misc_info.txt            board configuration, in releasetools' format
+#   android-info.txt         optional board info, copied next to the images
+# vendor/<vendor>/<device>   stock files, from the tree's extract-files.py
 set -euo pipefail
 # Ownership of the installed files only exists inside one fakeroot session.
 [ -n "${FAKEROOTKEY:-}" ] || exec fakeroot -- bash "$0" "$@"
@@ -23,7 +23,8 @@ TF="$WORK/target_files"
 ROOT="$WORK/rootfs"
 IMGTOOLS="$HOST_DIR/lib/imgtools"
 
-[ -f "$DEV_DIR/BoardConfig.mk" ] || {
+VENDOR_DIR="$PORTS_DIR/vendor/${DEV_DIR#"$PORTS_DIR"/device/}"
+[ -f "$DEV_DIR/misc_info.txt" ] || {
 	echo "no device tree for $DEVICE: run scripts/fetch-device.sh <vendor>/$DEVICE" >&2
 	exit 1
 }
@@ -32,8 +33,6 @@ export PATH="$HOST_BIN:$PATH"
 rm -rf "$WORK" "$OUT"
 mkdir -p "$ROOT/etc/apk/keys" "$TF"/{META,IMAGES} "$OUT"
 cp "$KEYS_DIR"/*.pub "$ROOT/etc/apk/keys/"
-python3 -I -B "$SCRIPTS_DIR/py/board-misc-info.py" "$IMGTOOLS/build/core/Makefile" \
-	"$PORTS_DIR" "$DEV_DIR" "$WORK/misc_info.txt" "$WORK/board-vars.txt"
 
 echo ">>> installing device-$DEVICE"
 "$HOST_DIR/usr/sbin/apk" --root "$ROOT" --arch "$ARCH" --keys-dir "$KEYS_DIR" \
@@ -58,27 +57,28 @@ mkdir -p "$r"/{dev,proc,sys,mnt,debug_ramdisk,second_stage_resources,metadata,sy
 cp "$ROOT/init" "$r/init"
 cp "$ROOT"/vendor/etc/fstab.* "$r/" 2>/dev/null || true
 cp "$ROOT"/vendor/lib/modules/* "$r/lib/modules/" 2>/dev/null || true
-if grep -qx "init_boot=true" "$WORK/misc_info.txt"; then
+if grep -qx "init_boot=true" "$DEV_DIR/misc_info.txt"; then
 	mkdir -p "$TF/INIT_BOOT"
 	cp -a "$WORK/RAMDISK" "$TF/INIT_BOOT/RAMDISK"
 fi
 mkbootfs "$WORK/RAMDISK" | gzip -9n > "$OUT/ramdisk.img"
 
 # misc_info: the device's board config plus host tool locations.
-sed -e "/=\$/d" -e "s|=external/avb/|=$IMGTOOLS/avb/|" "$WORK/misc_info.txt" > "$TF/META/misc_info.txt"
+sed "s|=external/avb/|=$IMGTOOLS/avb/|" "$DEV_DIR/misc_info.txt" > "$TF/META/misc_info.txt"
 cat >> "$TF/META/misc_info.txt" <<EOF
 mke2fs_config=$IMGTOOLS/ext4_utils/mke2fs.conf
 EOF
 
-# Stock images (BOARD_PREBUILT_<PARTITION>IMAGE) go in as they are.
-while IFS== read -r part path; do
-	[ -n "$path" ] && [ "$part" != board_info ] || continue
-	[ -f "$PORTS_DIR/$path" ] || {
-		echo "missing $path: run $DEV_DIR/extract-files.sh <stock firmware>" >&2
-		exit 1
-	}
-	cp --sparse=always "$PORTS_DIR/$path" "$TF/IMAGES/$part.img"
-done < "$WORK/board-vars.txt"
+# Stock images from proprietary-firmware.txt go in as they are.
+if [ -f "$DEV_DIR/proprietary-firmware.txt" ]; then
+	for img in $(sed -e 's/#.*//' -e 's/;.*//' -e '/^[[:space:]]*$/d' "$DEV_DIR/proprietary-firmware.txt"); do
+		[ -f "$VENDOR_DIR/radio/$img" ] || {
+			echo "missing $img: run $DEV_DIR/extract-files.py <stock firmware>" >&2
+			exit 1
+		}
+		cp --sparse=always "$VENDOR_DIR/radio/$img" "$TF/IMAGES/$img"
+	done
+fi
 
 echo ">>> add_img_to_target_files"
 add_img_to_target_files --add_missing "$TF"
@@ -93,8 +93,7 @@ fi
 
 cp --sparse=always "$TF"/IMAGES/*.img "$OUT/"
 cp "$TF/META/misc_info.txt" "$OUT/"
-board_info=$(sed -n 's/^board_info=//p' "$WORK/board-vars.txt")
-[ -z "$board_info" ] || cp "$PORTS_DIR/$board_info" "$OUT/android-info.txt"
+[ ! -f "$DEV_DIR/android-info.txt" ] || cp "$DEV_DIR/android-info.txt" "$OUT/"
 [ -e "$ROOT/boot/kernel" ] && cp "$ROOT/boot/kernel" "$ROOT/boot/cmdline" "$OUT/"
 echo ">>> $OUT:"
 ls "$OUT"
