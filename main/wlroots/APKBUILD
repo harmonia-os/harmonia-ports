@@ -11,6 +11,11 @@ source="https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/$pkgver/downlo
 	bionic-shm-open.patch
 	"
 
+prepare() {
+	default_prepare
+	sed -i "/^\t'hwdata',$/{n;n;s/native: true/native: false/}" backend/drm/meson.build
+}
+
 build() {
 	abuild-meson \
 		-Dwerror=false \
@@ -34,5 +39,5 @@ package() {
 
 sha512sums="
 098f2466dd38dbf20b0c27f07fb2302a1835b2b3d90186c140ac728002e9dd9df35e6139cd3be28f3d3d7d77216d39a8384ffb2285c77a1ed4c5707fcb452dd8  wlroots-0.20.3.tar.gz
-a38cbb1eda1404c5528a09207744e9cff967160e5dbbb23878a7535fe61fefa153a87494dffc28fe36b74b975a19bb144d03f11c4faba2866d5c6c3fd29712b2  bionic-shm-open.patch
+ff78d40dbd1934890401e896dbccfdf20eff5161868025fbbd3da81a310926ef830b5ff8151f0937f902bc26cf2bd88f1eadd9ca1935dbcbf680f99dc0b6bb4f  bionic-shm-open.patch
 "
