@@ -65,6 +65,7 @@ source="
 	0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch
 	0005-init-Drop-AVF-and-microdroid-support.patch
 	0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch
+	0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch
 	unwinding-0001-no-dexfile.patch
 	unwinding-0002-no-rust-demangle.patch
 	apexd-no-jdk.patch
@@ -75,6 +76,7 @@ source="
 	aconfig/com_android_libdm.h
 	aconfig/com_android_core_libprocessgroup_flags.h
 	prelude.meson
+	meson_options.txt
 	init-x86_64.meson
 	init-aarch64.meson
 	"
@@ -109,7 +111,7 @@ prepare() {
 	ln -sfn "$srcdir"/system-logging-$_system_logging "$_tree"/system/logging
 	ln -sfn "$srcdir"/system-tools-mkbootimg-$_system_tools_mkbootimg "$_tree"/system/tools/mkbootimg
 	ln -sfn "$srcdir"/system-unwinding-$_system_unwinding "$_tree"/system/unwinding
-	for p in 0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch 0002-init-Allow-services-when-SELinux-is-disabled.patch 0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch 0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch 0005-init-Drop-AVF-and-microdroid-support.patch 0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch; do
+	for p in 0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch 0002-init-Allow-services-when-SELinux-is-disabled.patch 0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch 0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch 0005-init-Drop-AVF-and-microdroid-support.patch 0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch 0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch; do
 		patch -d "$srcdir"/system-core-$_system_core -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
 	done
 	for p in unwinding-0001-no-dexfile.patch unwinding-0002-no-rust-demangle.patch; do
@@ -119,11 +121,12 @@ prepare() {
 	mkdir -p "$_tree"/aconfig
 	patch -d "$srcdir"/system-fs-fs_mgr-$_system_fs_fs_mgr -p1 -N --no-backup-if-mismatch < "$srcdir"/fs_mgr-no-gsi.patch
 	cp "$srcdir"/com_android_*.h "$_tree"/aconfig/
+	cp "$srcdir"/meson_options.txt "$_tree"/
 	cat "$srcdir"/prelude.meson "$srcdir"/init-$CARCH.meson > "$_tree"/meson.build
 }
 
 build() {
-	android-meson "$_tree" output
+	android-meson -Dbssl_inject_hash="$SCRIPTS_DIR"/py/bssl-inject-hash.py "$_tree" output
 	meson compile -C output init_first_stage init_second_stage
 }
 
@@ -165,6 +168,7 @@ fa5c316af3adf6be3fe17c262e8905919f3de5a09e3889d84019bc530857818573fce6aede8c4367
 f8b30d8085eb03ccdd1da80be764169b0621ef34c06eefa1833516e0c8a14d7d7f3bd2b15012c7c07a6869730732ab45e956ead5a1954a91ec195f1e9a05b7cd  0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch
 30400a52089b3fed0a9884ff0089bdcac69a9df25bf045c560a8ef9851d3fb2fa407d92bb88861127c38bfeff551d2cb8d36d8f7cce69bd59bdc6feced943778  0005-init-Drop-AVF-and-microdroid-support.patch
 9cceffa403728f3110257bff434fd31b38cfd4174d318b5ca55979e6b0b92c1ba6a1fdedd3da8dbb1eff881fb12961371cf9a29189c7c6493f996b9fc415fa5d  0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch
+3bf70831f0262faa5e2829832ff6bfc6714e5dbbc768755df182eb6c8aa1e149750277a2d1bd25b967fbd0a82f35bbcbdf2b2a3c76a705f5fe439bb51239ad78  0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch
 1b29b295a6caa4b93039d3ea259302a6869db0af4c70594f3f82d5bfc087f31f2c699f436a009c501c2c1545fd4bbfb185f4dbc45af8e7072ccb1fbb6e2515c6  unwinding-0001-no-dexfile.patch
 ef4214665c4de6b37f333e13c8ae7d95f72ec40824dc2a01c4e55845a1203e9cfd959775997b4997822a54ed8829fcef50ddb507773a6e22f2c57bbc2fdbdd1f  unwinding-0002-no-rust-demangle.patch
 8c2b906bc719b2ec44bf3c1bdeead0b0ac3dbda9fd2f46796728ed44f812e8a70df8179df07935db272240a06367c86b6b979a08a61f4d37cecf4afe0d06667e  apexd-no-jdk.patch
@@ -174,7 +178,8 @@ a7e33269ea181d4cf5a10b1fd2ec21490610fbea5c3d488e0296fc1a6906af31cf810486a5d3a913
 d90856074fd22858ec6abd0562de1934033c84506ff69b8b1f780499e155160ab757add6de1c43d7cb997d7415e5ef98b7867adf9b55daeefb69f7304c6ef479  com_android_apex_flags.h
 f2e7c37a1a788d6ed08e337f743493f9b32adf77222e9cd0765baa0806aeca7c58b7ad06eae89efb84f05709ecc435929685f3f9cd415ed662be1da1cdf054a1  com_android_libdm.h
 46763815a9e25baa2be9b374b656f9d83b20b0d3f45baba919e6e17a819afaf794a4139e30649660fcc0adea4c4e9abf39da992cfa63b4a8681b228db3037b54  com_android_core_libprocessgroup_flags.h
-e06dac1a68ef084251235baa70c62047dbc5535f98a5ae92c00c4c3858f7e1fbfeea6f1320336e5135650e752130259a491a68d5ed7dc5710aeb591402e01b30  prelude.meson
-1f57858d97534ba2e1feff43ea420c587c04a8ca6b6c18d4eacb3c53254ed9d0eaaa39acc6ddb7cd5f9320a10a108084d1907b8788e25f711fa26bd514b6b094  init-x86_64.meson
-5619f2dbd88f833d5b6deda0334d83b042a23f0a3e8e0cb4afdaa0627ea2d35c96332f08e196fe6c17cb769c1719e48c6963f0c6bdf4e8fa530c45d489f51db4  init-aarch64.meson
+77534a8fbd9e3f7243653d8ccce8868cdbd67e9f28073be53fd3599d2817efd3995a589bc9f298827cdbbb76a5914970c6b541983948d7c41dc5009541604b7b  prelude.meson
+dbcec7f068d91ad9013244647969124f7a1f23a7aea3f61666ee8f2c318a83ab3feacdacf7b1c74073ad3dfa40af841ad2a7850f98c036e9e1a335f1d30b723d  meson_options.txt
+655091b03867fb8a3c3c06e2cdc37d120a59b7f25c36906259b595f90d10ceb643a0b4518a5b3787049cf6ca8b12ae907bc9a1b6e7a896c2495ea6631df2ec08  init-x86_64.meson
+99e006a3a631eea1e82f79eebff8fe91d3396a80b05af9a34aa5ee1e0020c552a3acba18965cdc8c1e0e8f3ebbcf10ab0f5d499d1fe07c2ed019a3429a08a38f  init-aarch64.meson
 "
