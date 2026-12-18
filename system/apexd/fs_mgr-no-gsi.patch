@@ -1,0 +1,591 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 18:39:28 +0300
+Subject: [PATCH] fs_mgr: Remove GSI and DSU support
+
+Change-Id: Ie4d946a93dd95e74dfc01887b76957a8be8ff095
+---
+ Android.bp                            |   2 -
+ fs_mgr_overlayfs_control.cpp          |  75 +------------------
+ fs_mgr_overlayfs_mount.cpp            |  17 -----
+ fs_mgr_overlayfs_mount.h              |   1 -
+ fs_mgr_remount.cpp                    |  50 +------------
+ include/fs_mgr_overlayfs.h            |   2 +-
+ libfiemap/image_manager.cpp           |   8 +-
+ libfs_avb/Android.bp                  |   1 -
+ libfs_avb/fs_avb.cpp                  |  11 +--
+ libfstab/Android.bp                   |   1 -
+ libfstab/fstab.cpp                    | 104 --------------------------
+ libfstab/fuzz/fs_mgr_fstab_fuzzer.cpp |   6 --
+ libfstab/include/fstab/fstab.h        |  10 ---
+ 13 files changed, 5 insertions(+), 283 deletions(-)
+
+diff --git a/Android.bp b/Android.bp
+index 87b1ced..06ee6b6 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -89,7 +89,6 @@ cc_defaults {
+     static_libs: [
+         "libavb",
+         "libfs_avb",
+-        "libgsi",
+     ],
+     export_static_lib_headers: [
+         "libfs_avb",
+@@ -250,7 +249,6 @@ cc_binary {
+     defaults: ["fs_mgr_defaults"],
+     static_libs: [
+         "libavb_user",
+-        "libgsid",
+         "libvold_binder",
+     ],
+     shared_libs: [
+diff --git a/fs_mgr_overlayfs_control.cpp b/fs_mgr_overlayfs_control.cpp
+index 20d3177..b1b5f4f 100644
+--- a/fs_mgr_overlayfs_control.cpp
++++ b/fs_mgr_overlayfs_control.cpp
+@@ -39,7 +39,6 @@
+ #include <fstab/fstab.h>
+ #include <libdm/dm.h>
+ #include <libfiemap/image_manager.h>
+-#include <libgsi/libgsi.h>
+ #include <liblp/builder.h>
+ #include <liblp/liblp.h>
+ #include <storage_literals/storage_literals.h>
+@@ -74,10 +73,6 @@ static bool fs_mgr_boot_completed() {
+ 
+ // Note: this is meant only for recovery/first-stage init.
+ static bool ScratchIsOnData() {
+-    // The scratch partition of DSU is managed by gsid.
+-    if (fs_mgr_is_dsu_running()) {
+-        return false;
+-    }
+     return access(kScratchImageMetadata, F_OK) == 0;
+ }
+ 
+@@ -255,12 +250,6 @@ OverlayfsTeardownResult fs_mgr_overlayfs_teardown_scratch(const std::string& ove
+         return OverlayfsTeardownResult::Ok;
+     }
+ 
+-    // Validation check.
+-    if (fs_mgr_is_dsu_running()) {
+-        LERROR << "Destroying DSU scratch is not allowed.";
+-        return OverlayfsTeardownResult::Error;
+-    }
+-
+     // Note: we don't care if SetOverlaysActiveFlag fails, since
+     // the overlays are removed no matter what.
+     SetOverlaysActiveFlag(false);
+@@ -368,18 +357,6 @@ bool fs_mgr_overlayfs_teardown_one(const std::string& overlay, const std::string
+     return ret;
+ }
+ 
+-// Note: The scratch partition of DSU is managed by gsid, and should be initialized during
+-// first-stage-mount. Just check if the DM device for DSU scratch partition is created or not.
+-static std::string GetDsuScratchDevice() {
+-    auto& dm = DeviceMapper::Instance();
+-    std::string device;
+-    if (dm.GetState(android::gsi::kDsuScratch) != DmDeviceState::INVALID &&
+-        dm.GetDmDevicePathByName(android::gsi::kDsuScratch, &device)) {
+-        return device;
+-    }
+-    return "";
+-}
+-
+ bool MakeScratchFilesystem(const std::string& scratch_device) {
+     // Force mkfs by design for overlay support of adb remount, simplify and
+     // thus do not rely on fsck to correct problems that could creep in.
+@@ -589,13 +566,6 @@ static bool CanUseSuperPartition(const Fstab& fstab) {
+ 
+ bool fs_mgr_overlayfs_create_scratch(const Fstab& fstab, std::string* scratch_device,
+                                      bool* partition_exists) {
+-    // Use the DSU scratch device managed by gsid if within a DSU system.
+-    if (fs_mgr_is_dsu_running()) {
+-        *scratch_device = GetDsuScratchDevice();
+-        *partition_exists = !scratch_device->empty();
+-        return *partition_exists;
+-    }
+-
+     // Try ImageManager on /data first.
+     bool can_use_data = false;
+     if (FilesystemHasReliablePinning("/data", &can_use_data) && can_use_data) {
+@@ -746,8 +716,6 @@ struct MapInfo {
+     }
+ };
+ 
+-// Note: This function never returns the DSU scratch device in recovery or fastbootd,
+-// because the DSU scratch is created in the first-stage-mount, which is not run in recovery.
+ static std::optional<MapInfo> EnsureScratchMapped() {
+     MapInfo info;
+     info.device = GetBootScratchDevice();
+@@ -802,29 +770,6 @@ static std::optional<MapInfo> EnsureScratchMapped() {
+     return {std::move(info)};
+ }
+ 
+-// This should only be reachable in recovery, where DSU scratch is not
+-// automatically mapped.
+-static bool MapDsuScratchDevice(std::string* device) {
+-    std::string dsu_slot;
+-    if (!android::gsi::IsGsiInstalled() || !android::gsi::GetActiveDsu(&dsu_slot) ||
+-        dsu_slot.empty()) {
+-        // Nothing to do if no DSU installation present.
+-        return false;
+-    }
+-
+-    auto images = IImageManager::Open("dsu/" + dsu_slot, 10s);
+-    if (!images || !images->BackingImageExists(android::gsi::kDsuScratch)) {
+-        // Nothing to do if DSU scratch device doesn't exist.
+-        return false;
+-    }
+-
+-    images->UnmapImageDevice(android::gsi::kDsuScratch);
+-    if (!images->MapImageDevice(android::gsi::kDsuScratch, 10s, device)) {
+-        return false;
+-    }
+-    return true;
+-}
+-
+ static OverlayfsTeardownResult TeardownMountsAndScratch(const char* mount_point,
+                                                         bool* want_reboot) {
+     bool should_destroy_scratch = false;
+@@ -839,9 +784,7 @@ static OverlayfsTeardownResult TeardownMountsAndScratch(const char* mount_point,
+         }
+     }
+ 
+-    // Do not attempt to destroy DSU scratch if within a DSU system,
+-    // because DSU scratch partition is managed by gsid.
+-    if (should_destroy_scratch && !fs_mgr_is_dsu_running()) {
++    if (should_destroy_scratch) {
+         auto rv = fs_mgr_overlayfs_teardown_scratch(kScratchMountPoint, want_reboot);
+         if (rv != OverlayfsTeardownResult::Ok) {
+             return rv;
+@@ -932,11 +875,6 @@ void CleanupOldScratchFiles() {
+ // query ImageManager. (Note that ImageManager in first-stage init will always
+ // use device-mapper, since /data is not available to use loop devices.)
+ std::string GetBootScratchDevice() {
+-    // Note: fs_mgr_is_dsu_running() always returns false in recovery or fastbootd.
+-    if (fs_mgr_is_dsu_running()) {
+-        return GetDsuScratchDevice();
+-    }
+-
+     auto& dm = DeviceMapper::Instance();
+ 
+     // If there is a scratch partition allocated in /data or on super, we
+@@ -1001,17 +939,6 @@ void TeardownAllOverlayForMountPoint(const std::string& mount_point) {
+             }
+         }
+     }
+-
+-    // Teardown DSU overlay if present.
+-    std::string scratch_device;
+-    if (MapDsuScratchDevice(&scratch_device)) {
+-        fs_mgr_overlayfs_umount_scratch();
+-        if (MountScratch(scratch_device)) {
+-            fs_mgr_overlayfs_teardown_one(kScratchMountPoint, teardown_dir, ignore_change);
+-            fs_mgr_overlayfs_umount_scratch();
+-        }
+-        DestroyLogicalPartition(android::gsi::kDsuScratch);
+-    }
+ }
+ 
+ }  // namespace fs_mgr
+diff --git a/fs_mgr_overlayfs_mount.cpp b/fs_mgr_overlayfs_mount.cpp
+index 1fc93b8..976c357 100644
+--- a/fs_mgr_overlayfs_mount.cpp
++++ b/fs_mgr_overlayfs_mount.cpp
+@@ -42,7 +42,6 @@
+ #include <fs_mgr/file_wait.h>
+ #include <fs_mgr_overlayfs.h>
+ #include <fstab/fstab.h>
+-#include <libgsi/libgsi.h>
+ #include <storage_literals/storage_literals.h>
+ 
+ #include "fs_mgr_overlayfs_control.h"
+@@ -64,23 +63,7 @@ constexpr char kLowerdirOption[] = "lowerdir=";
+ constexpr char kUpperdirOption[] = "upperdir=";
+ constexpr char kWorkdirOption[] = "workdir=";
+ 
+-bool fs_mgr_is_dsu_running() {
+-    // Since android::gsi::CanBootIntoGsi() or android::gsi::MarkSystemAsGsi() is
+-    // never called in recovery, the return value of android::gsi::IsGsiRunning()
+-    // is not well-defined. In this case, just return false as being in recovery
+-    // implies not running a DSU system.
+-    if (InRecovery()) return false;
+-    return android::gsi::IsGsiRunning();
+-}
+-
+ std::vector<std::string> OverlayMountPoints() {
+-    // Never fallback to legacy cache mount point if within a DSU system,
+-    // because running a DSU system implies the device supports dynamic
+-    // partitions, which means legacy cache mustn't be used.
+-    if (fs_mgr_is_dsu_running()) {
+-        return {kScratchMountPoint};
+-    }
+-
+     // For non-A/B devices prefer cache backing storage if
+     // kPreferCacheBackingStorageProp property set.
+     if (fs_mgr_get_slot_suffix().empty() &&
+diff --git a/fs_mgr_overlayfs_mount.h b/fs_mgr_overlayfs_mount.h
+index f941ab1..dd11bcb 100644
+--- a/fs_mgr_overlayfs_mount.h
++++ b/fs_mgr_overlayfs_mount.h
+@@ -48,7 +48,6 @@ class AutoSetFsCreateCon final {
+     bool restored_ = false;
+ };
+ 
+-bool fs_mgr_is_dsu_running();
+ bool fs_mgr_filesystem_has_space(const std::string& mount_point);
+ const std::string fs_mgr_mount_point(const std::string& mount_point);
+ bool OverlayfsSetupAllowed(bool verbose = false);
+diff --git a/fs_mgr_remount.cpp b/fs_mgr_remount.cpp
+index d4a7412..d5c7f82 100644
+--- a/fs_mgr_remount.cpp
++++ b/fs_mgr_remount.cpp
+@@ -41,7 +41,6 @@
+ #include <fs_mgr_priv.h>
+ #include <fstab/fstab.h>
+ #include <libavb_user/libavb_user.h>
+-#include <libgsi/libgsid.h>
+ #include <private/android_filesystem_config.h>
+ 
+ #include "fs_mgr_overlayfs_control.h"
+@@ -78,8 +77,7 @@ Options:
+ 
+ Remount specified partition(s) read-write, by name or mount point.
+ -R notwithstanding, verity must be disabled on partition(s).
+--R within a DSU guest system reboots into the DSU instead of the host system,
+-this command would enable DSU (one-shot) if not already enabled.)"
++)"
+                   << std::endl;
+     }
+ }
+@@ -301,44 +299,6 @@ bool CheckOverlayfs(Fstab* partitions, RemountCheckResult* result) {
+     return ok;
+ }
+ 
+-bool EnableDsuIfNeeded() {
+-    auto gsid = android::gsi::GetGsiService();
+-    if (!gsid) {
+-        return true;
+-    }
+-
+-    auto dsu_running = false;
+-    if (auto status = gsid->isGsiRunning(&dsu_running); !status.isOk()) {
+-        LOG(ERROR) << "Failed to get DSU running state: " << status;
+-        return false;
+-    }
+-    auto dsu_enabled = false;
+-    if (auto status = gsid->isGsiEnabled(&dsu_enabled); !status.isOk()) {
+-        LOG(ERROR) << "Failed to get DSU enabled state: " << status;
+-        return false;
+-    }
+-    if (dsu_running && !dsu_enabled) {
+-        std::string dsu_slot;
+-        if (auto status = gsid->getActiveDsuSlot(&dsu_slot); !status.isOk()) {
+-            LOG(ERROR) << "Failed to get active DSU slot: " << status;
+-            return false;
+-        }
+-        LOG(INFO) << "DSU is running but disabled, enable DSU so that we stay within the "
+-                     "DSU guest system after reboot";
+-        int error = 0;
+-        if (auto status = gsid->enableGsi(/* oneShot = */ true, dsu_slot, &error); !status.isOk()) {
+-            LOG(ERROR) << "Failed to enable DSU: " << status;
+-            return false;
+-        }
+-        if (error != android::gsi::IGsiService::INSTALL_OK) {
+-            LOG(ERROR) << "Failed to enable DSU, error code: " << error;
+-            return false;
+-        }
+-        LOG(INFO) << "Successfully enabled DSU (one-shot mode)";
+-    }
+-    return true;
+-}
+-
+ bool RemountPartition(Fstab& fstab, Fstab& mounts, FstabEntry& entry) {
+     // unlock the r/o key for the mount point device
+     if (entry.fs_mgr_flags.logical) {
+@@ -693,14 +653,6 @@ int main(int argc, char* argv[]) {
+     }
+     if (check_result.reboot_later) {
+         if (auto_reboot) {
+-            // If (1) remount requires a reboot to take effect, (2) system is currently
+-            // running a DSU guest and (3) DSU is disabled, then enable DSU so that the
+-            // next reboot would not take us back to the host system but stay within
+-            // the guest system.
+-            if (!EnableDsuIfNeeded()) {
+-                LOG(ERROR) << "Unable to automatically enable DSU";
+-                return EXIT_FAILURE;
+-            }
+             reboot("remount");
+         } else {
+             LOG(INFO) << "Now reboot your device for settings to take effect";
+diff --git a/include/fs_mgr_overlayfs.h b/include/fs_mgr_overlayfs.h
+index bf68b2c..f2f91a9 100644
+--- a/include/fs_mgr_overlayfs.h
++++ b/include/fs_mgr_overlayfs.h
+@@ -36,7 +36,7 @@ void MountOverlayfs(const FstabEntry& fstab_entry, bool* scratch_can_be_mounted)
+ void MapScratchPartitionIfNeeded(Fstab* fstab,
+                                  const std::function<bool(const std::set<std::string>&)>& init);
+ 
+-// Teardown overlays of all sources (cache dir, scratch device, DSU) for |mount_point|.
++// Teardown overlays of all sources (cache dir, scratch device) for |mount_point|.
+ // Teardown all overlays if |mount_point| is empty.
+ //
+ // Note: This should be called if and only if in recovery or fastbootd to teardown
+diff --git a/libfiemap/image_manager.cpp b/libfiemap/image_manager.cpp
+index 18110b1..d09ee7d 100644
+--- a/libfiemap/image_manager.cpp
++++ b/libfiemap/image_manager.cpp
+@@ -28,7 +28,6 @@
+ #include <fs_mgr_dm_linear.h>
+ #include <libdm/loop_control.h>
+ #include <libfiemap/split_fiemap_writer.h>
+-#include <libgsi/libgsi.h>
+ 
+ #include "metadata.h"
+ #include "utility.h"
+@@ -59,11 +58,6 @@ std::unique_ptr<ImageManager> ImageManager::Open(const std::string& dir_prefix,
+                                                  const DeviceInfo& device_info) {
+     auto metadata_dir = "/metadata/gsi/" + dir_prefix;
+     auto data_dir = "/data/gsi/" + dir_prefix;
+-    auto install_dir_file = gsi::DsuInstallDirFile(gsi::GetDsuSlot(dir_prefix));
+-    std::string path;
+-    if (ReadFileToString(install_dir_file, &path)) {
+-        data_dir = path;
+-    }
+     return Open(metadata_dir, data_dir, device_info);
+ }
+ 
+@@ -156,7 +150,7 @@ bool ImageManager::MetadataDirIsTest() const {
+ }
+ 
+ bool ImageManager::IsUnreliablePinningAllowed() const {
+-    return IsSubdir(data_dir_, "/data/gsi/dsu/") || MetadataDirIsTest();
++    return MetadataDirIsTest();
+ }
+ 
+ FiemapStatus ImageManager::CreateBackingImage(
+diff --git a/libfs_avb/Android.bp b/libfs_avb/Android.bp
+index c10a0f2..29af6e9 100644
+--- a/libfs_avb/Android.bp
++++ b/libfs_avb/Android.bp
+@@ -44,7 +44,6 @@ cc_library_static {
+         "libavb",
+         "libdm",
+         "libdm_flags_cc_lib",
+-        "libgsi",
+         "libfstab",
+     ],
+     export_static_lib_headers: [
+diff --git a/libfs_avb/fs_avb.cpp b/libfs_avb/fs_avb.cpp
+index 98ecec3..6693491 100644
+--- a/libfs_avb/fs_avb.cpp
++++ b/libfs_avb/fs_avb.cpp
+@@ -34,7 +34,6 @@
+ #include <android-base/strings.h>
+ #include <libavb/libavb.h>
+ #include <libdm/dm.h>
+-#include <libgsi/libgsi.h>
+ 
+ #include "avb_ops.h"
+ #include "avb_util.h"
+@@ -278,15 +277,7 @@ AvbUniquePtr AvbHandle::LoadAndVerifyVbmeta(
+ }
+ 
+ static bool IsAvbPermissive() {
+-    if (IsDeviceUnlocked()) {
+-        // Manually putting a file under metadata partition can enforce AVB verification.
+-        if (!access(DSU_METADATA_PREFIX "avb_enforce", F_OK)) {
+-            LINFO << "Enforcing AVB verification when the device is unlocked";
+-            return false;
+-        }
+-        return true;
+-    }
+-    return false;
++    return IsDeviceUnlocked();
+ }
+ 
+ bool IsPublicKeyMatching(const FstabEntry& fstab_entry, const std::string& public_key_data,
+diff --git a/libfstab/Android.bp b/libfstab/Android.bp
+index df0269c..ba5a5b0 100644
+--- a/libfstab/Android.bp
++++ b/libfstab/Android.bp
+@@ -34,7 +34,6 @@ cc_library_static {
+     export_include_dirs: ["include"],
+     header_libs: [
+         "libbase_headers",
+-        "libgsi_headers",
+     ],
+     srcs: [
+         "fstab.cpp",
+diff --git a/libfstab/fstab.cpp b/libfstab/fstab.cpp
+index 104ff61..aa608aa 100644
+--- a/libfstab/fstab.cpp
++++ b/libfstab/fstab.cpp
+@@ -35,7 +35,6 @@
+ #include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+-#include <libgsi/libgsi.h>
+ 
+ #include "fstab_priv.h"
+ #include "logging_macros.h"
+@@ -546,91 +545,6 @@ bool ParseFstabFromString(const std::string& fstab_str, bool proc_mounts, Fstab*
+     return true;
+ }
+ 
+-void TransformFstabForDsu(Fstab* fstab, const std::string& dsu_slot,
+-                          const std::vector<std::string>& dsu_partitions) {
+-    static constexpr char kDsuKeysDir[] = "/avb";
+-    for (auto&& partition : dsu_partitions) {
+-        if (!EndsWith(partition, gsi::kDsuPostfix)) {
+-            continue;
+-        }
+-        // scratch is handled by fs_mgr_overlayfs
+-        if (partition == android::gsi::kDsuScratch) {
+-            continue;
+-        }
+-        // Convert userdata partition.
+-        if (partition == android::gsi::kDsuUserdata) {
+-            for (auto&& entry : GetEntriesForMountPoint(fstab, "/data")) {
+-                entry->blk_device = android::gsi::kDsuUserdata;
+-                entry->fs_mgr_flags.logical = true;
+-                entry->fs_mgr_flags.formattable = true;
+-                entry->fs_mgr_flags.is_zoned = false;
+-                entry->user_devices.clear();
+-                entry->device_aliased.clear();
+-                if (!entry->metadata_key_dir.empty()) {
+-                    entry->metadata_key_dir = android::gsi::GetDsuMetadataKeyDir(dsu_slot);
+-                }
+-            }
+-            continue;
+-        }
+-        // Convert RO partitions.
+-        //
+-        // dsu_partition_name = corresponding_partition_name + kDsuPostfix
+-        // e.g.
+-        //    system_gsi for system
+-        //    product_gsi for product
+-        //    vendor_gsi for vendor
+-        std::string lp_name = partition.substr(0, partition.length() - strlen(gsi::kDsuPostfix));
+-        std::string mount_point = "/" + lp_name;
+-
+-        // List of fs_type entries we're lacking, need to synthesis these later.
+-        std::vector<std::string> lack_fs_list = {"ext4", "erofs"};
+-
+-        // Only support early mount (first_stage_mount) partitions.
+-        auto pred = [&mount_point](const FstabEntry& entry) {
+-            return entry.fs_mgr_flags.first_stage_mount && entry.mount_point == mount_point;
+-        };
+-
+-        // Transform all matching entries and assume they are all adjacent for simplicity.
+-        for (auto&& entry : GetEntriesByPred(fstab, pred)) {
+-            // .blk_device is replaced with the DSU partition.
+-            entry->blk_device = partition;
+-            // .avb_keys hints first_stage_mount to load the chained-vbmeta image from partition
+-            // footer. See aosp/932779 for more details.
+-            entry->avb_keys = kDsuKeysDir;
+-            // .logical_partition_name is required to look up AVB Hashtree descriptors.
+-            entry->logical_partition_name = lp_name;
+-            entry->fs_mgr_flags.logical = true;
+-            entry->fs_mgr_flags.slot_select = false;
+-            entry->fs_mgr_flags.slot_select_other = false;
+-
+-            if (auto it = std::find(lack_fs_list.begin(), lack_fs_list.end(), entry->fs_type);
+-                it != lack_fs_list.end()) {
+-                lack_fs_list.erase(it);
+-            }
+-        }
+-
+-        if (!lack_fs_list.empty()) {
+-            // Insert at the end of the existing mountpoint group, or at the end of fstab.
+-            // We assume there is at most one matching mountpoint group, which is the common case.
+-            auto it = std::find_if_not(std::find_if(fstab->begin(), fstab->end(), pred),
+-                                       fstab->end(), pred);
+-            for (const auto& fs_type : lack_fs_list) {
+-                it = std::next(fstab->insert(it, {.blk_device = partition,
+-                                                  .logical_partition_name = lp_name,
+-                                                  .mount_point = mount_point,
+-                                                  .fs_type = fs_type,
+-                                                  .flags = MS_RDONLY,
+-                                                  .avb_keys = kDsuKeysDir,
+-                                                  .fs_mgr_flags{
+-                                                          .wait = true,
+-                                                          .logical = true,
+-                                                          .first_stage_mount = true,
+-                                                  }}));
+-            }
+-        }
+-    }
+-}
+-
+ void EnableMandatoryFlags(Fstab* fstab) {
+     // Devices launched in R and after must support fs_verity. Set flag to cause tune2fs
+     // to enable the feature on userdata and metadata partitions.
+@@ -678,24 +592,6 @@ bool ReadFstabFromFile(const std::string& path, Fstab* fstab) {
+         return false;
+     }
+     if (path != kProcMountsPath && !InRecovery()) {
+-        struct stat s;
+-        if (lstat(android::gsi::kGsiBootedIndicatorFile, &s) == 0 && S_ISREG(s.st_mode)) {
+-            std::string dsu_slot;
+-            if (!android::gsi::GetActiveDsu(&dsu_slot)) {
+-                PERROR << __FUNCTION__ << "(): failed to get active DSU slot";
+-                return false;
+-            }
+-            std::string lp_names;
+-            if (!ReadFileToString(gsi::kGsiLpNamesFile, &lp_names)) {
+-                PERROR << __FUNCTION__ << "(): failed to read DSU LP names";
+-                return false;
+-            }
+-            TransformFstabForDsu(fstab, dsu_slot, Split(lp_names, ","));
+-        } else if (errno != ENOENT && errno != ENOTDIR) {
+-            PERROR << __FUNCTION__ << "(): failed to lstat() DSU booted indicator";
+-            return false;
+-        }
+-
+         SkipMountingPartitions(fstab, false /* verbose */);
+     }
+     return true;
+diff --git a/libfstab/fuzz/fs_mgr_fstab_fuzzer.cpp b/libfstab/fuzz/fs_mgr_fstab_fuzzer.cpp
+index b09b273..9a32b29 100644
+--- a/libfstab/fuzz/fs_mgr_fstab_fuzzer.cpp
++++ b/libfstab/fuzz/fs_mgr_fstab_fuzzer.cpp
+@@ -26,16 +26,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
+     FuzzedDataProvider fdp(data, size);
+ 
+     std::string make_fstab_str = fdp.ConsumeRandomLengthString();
+-    std::string dsu_slot = fdp.ConsumeRandomLengthString(30);
+-    std::vector<std::string> dsu_partitions = {
+-            fdp.ConsumeRandomLengthString(30),
+-            fdp.ConsumeRandomLengthString(30),
+-    };
+     std::string skip_mount_config = fdp.ConsumeRemainingBytesAsString();
+ 
+     android::fs_mgr::Fstab fstab;
+     android::fs_mgr::ParseFstabFromString(make_fstab_str, /* proc_mounts = */ false, &fstab);
+-    android::fs_mgr::TransformFstabForDsu(&fstab, dsu_slot, dsu_partitions);
+     android::fs_mgr::SkipMountWithConfig(skip_mount_config, &fstab, /* verbose = */ false);
+ 
+     return 0;
+diff --git a/libfstab/include/fstab/fstab.h b/libfstab/include/fstab/fstab.h
+index b9afddc..f434692 100644
+--- a/libfstab/include/fstab/fstab.h
++++ b/libfstab/include/fstab/fstab.h
+@@ -115,16 +115,6 @@ const FstabEntry* GetEntryForMountPoint(const Fstab* fstab, const std::string& p
+ FstabEntry* GetEntryForMountPoint(Fstab* fstab, const std::string_view path,
+                                   const std::string_view fstype);
+ 
+-// This method builds DSU fstab entries and transfer the fstab.
+-//
+-// fstab points to the unmodified fstab.
+-//
+-// dsu_partitions contains partition names, e.g.
+-//     dsu_partitions[0] = "system_gsi"
+-//     dsu_partitions[1] = "userdata_gsi"
+-//     dsu_partitions[2] = ...
+-void TransformFstabForDsu(Fstab* fstab, const std::string& dsu_slot,
+-                          const std::vector<std::string>& dsu_partitions);
+ 
+ std::set<std::string> GetBootDevices();
+ 

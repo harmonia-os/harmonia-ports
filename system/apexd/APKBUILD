@@ -18,7 +18,6 @@ _system_apex=59d83a85755f8d9583c72483625d2bdb5f6e1d5c
 _system_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
 _system_extras=378b92d7f4511cb3f23a34fecc694b9704530374
 _system_fs_fs_mgr=b1dd5c6ccee0aa3019020925204ed72942a822be
-_system_gsid=149781788b5d394624fbc2747e63a1c29f35e81e
 _system_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
 _system_libziparchive=8908f2ad624aa8b7ed15b2f877e0a26fb1156553
 _system_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
@@ -32,11 +31,11 @@ source="
 	system-core-$_system_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_system_core&path=include,libcrypto_utils,libcutils,libprocessgroup,libsparse,libsystem,libutils
 	system-extras-$_system_extras.tar::git+https://github.com/LineageOS/android_system_extras#commit=$_system_extras&path=ext4_utils,libfec,libfscrypt,verity
 	system-fs-fs_mgr-$_system_fs_fs_mgr.tar::git+https://github.com/LineageOS/android_system_fs_fs_mgr#commit=$_system_fs_fs_mgr
-	system-gsid-$_system_gsid.tar::git+https://github.com/LineageOS/android_system_gsid#commit=$_system_gsid
 	system-libbase-$_system_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_system_libbase&path=include
 	system-libziparchive-$_system_libziparchive.tar::git+https://github.com/LineageOS/android_system_libziparchive#commit=$_system_libziparchive
 	system-logging-$_system_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_system_logging&path=liblog,logwrapper
 	apexd-no-jdk.patch
+	fs_mgr-no-gsi.patch
 	aconfig/com_android_apex_flags.h
 	aconfig/com_android_libdm.h
 	prelude.meson
@@ -57,11 +56,11 @@ prepare() {
 	ln -sfn "$srcdir"/system-core-$_system_core "$_tree"/system/core
 	ln -sfn "$srcdir"/system-extras-$_system_extras "$_tree"/system/extras
 	ln -sfn "$srcdir"/system-fs-fs_mgr-$_system_fs_fs_mgr "$_tree"/system/fs/fs_mgr
-	ln -sfn "$srcdir"/system-gsid-$_system_gsid "$_tree"/system/gsid
 	ln -sfn "$srcdir"/system-libbase-$_system_libbase "$_tree"/system/libbase
 	ln -sfn "$srcdir"/system-libziparchive-$_system_libziparchive "$_tree"/system/libziparchive
 	ln -sfn "$srcdir"/system-logging-$_system_logging "$_tree"/system/logging
 	patch -d "$srcdir"/system-apex-$_system_apex -p1 -N --no-backup-if-mismatch < "$srcdir"/apexd-no-jdk.patch
+	patch -d "$srcdir"/system-fs-fs_mgr-$_system_fs_fs_mgr -p1 -N --no-backup-if-mismatch < "$srcdir"/fs_mgr-no-gsi.patch
 	cp "$srcdir"/com_android_*.h "$_tree"/aconfig/
 	cat "$srcdir"/prelude.meson "$srcdir"/apexd-$CARCH.meson > "$_tree"/meson.build
 }
@@ -86,14 +85,14 @@ ea88f98c101be7e3d333ebace02fb07723ebea06e0b650ca9c13db8421982dde5965bc9b96c6c37f
 911150dc02df86b130687f9eb30c92f6fa2aa1ef3d968efdaf1c7451787db6032f68ad629a678dc6ae42ae18dc72fa190c11d72d4d579689ff257c5da89ab826  system-core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
 45eafadaaedaf55a51f61b729c3578967035ffb275c58e71452df078b116602cb50a3c0c5aeff8de73e2798de480538c0646e40134c797c5c12a82d7953c5bb0  system-extras-378b92d7f4511cb3f23a34fecc694b9704530374.tar
 5cc3799bdb01ac5bb1390edb011afd30ad3fb60eaeb943d862e3d4647e8df1a4d493bdf8bc1b8e8119adc7cae79500fa608005015bed68002e7832eb7b3b75d2  system-fs-fs_mgr-b1dd5c6ccee0aa3019020925204ed72942a822be.tar
-619fc39c52d2e1376c1e5c43d115bca0d4ff96a3596cbb9e536c51f57a7e7fc13f4398308173185cacfad9d912cf547017d5357f1c1930abbaf5b11346543fab  system-gsid-149781788b5d394624fbc2747e63a1c29f35e81e.tar
 72b6b0d8c6203e2c266dfc8a9aba938b1a32684c2d2babad1b67c55340efc53f32cecf57b04c22578e196e65eed6edbb3cb22fb34fdc52d6feac09458e4be43c  system-libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
 5091379606fefe416c20270a41f91b391bfd874140990a77e43b703927d067427d6bd03fac33496b272428fa7e785aebcfb3ba8a7c373b40db519d90e492f2cb  system-libziparchive-8908f2ad624aa8b7ed15b2f877e0a26fb1156553.tar
 ecec61037edcc08bdea82232e094163d80c08beef2747ffcf1d53299de2f1673e2d10d599eb4377598178f0cd0ef20a084b39cae3651ab95b12e759ba2935440  system-logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
 8c2b906bc719b2ec44bf3c1bdeead0b0ac3dbda9fd2f46796728ed44f812e8a70df8179df07935db272240a06367c86b6b979a08a61f4d37cecf4afe0d06667e  apexd-no-jdk.patch
+4d8ff386e4c40eb09d1553d88edbe37cf66c68d411a3b57e9b6bb5006e04be5bed094c8b3a16aaa039fd266fb70b36edb9602c98377771c6d70840b8af5a5645  fs_mgr-no-gsi.patch
 d90856074fd22858ec6abd0562de1934033c84506ff69b8b1f780499e155160ab757add6de1c43d7cb997d7415e5ef98b7867adf9b55daeefb69f7304c6ef479  com_android_apex_flags.h
 f2e7c37a1a788d6ed08e337f743493f9b32adf77222e9cd0765baa0806aeca7c58b7ad06eae89efb84f05709ecc435929685f3f9cd415ed662be1da1cdf054a1  com_android_libdm.h
 2327be4e0eb363b4218c4d6e715b64b327af51616dbbbcf81d8421d5545ec120afde73cd6e07cae388dc3347788f5fe65c4a28310256dd87272af9428b8f7b90  prelude.meson
-82ccde068a95617e6b5fe715c4e843c57ff8688b92201a6cd0b7ad365b80939542fdc069acd4ed210f3993c6a50d991b1bb6f5ba9d6273cb663d0788a0acb46b  apexd-x86_64.meson
-929f80f254e4adc51967f2a2dfcafc8bdbcf220f64b33801e9005a23faca106de50adf65f93df906e19cfbab3836bca43941fb013c11b708514c0d066fff4909  apexd-aarch64.meson
+768c05fda3b350b20a7463110c5af88bce80759705efa5952707a57a18df8c88f59e00354cd784013edee61322e474bc39f899e9fc78f448888d135c1db12eb4  apexd-x86_64.meson
+c3ee6d14291cf4891ce9936175eb49ae8a06fdb0277fda58dfae50388eb4a9447cc91be607b1ec9c730768d9fc3a801689e4a40386839ed0f92c6c285abd4c25  apexd-aarch64.meson
 "
