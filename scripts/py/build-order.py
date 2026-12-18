@@ -18,13 +18,19 @@ def read(path):
 def main():
     root = sys.argv[1]
     ports = {}
-    for repo in ("system", "main", "device"):
-        base = os.path.join(root, repo)
-        for name in sorted(os.listdir(base)):
-            apkbuild = os.path.join(base, name, "APKBUILD")
-            if os.path.isfile(apkbuild):
-                v = read(apkbuild)
-                ports[v["pkgname"][0]] = (repo + "/" + name, v["depends"] + v["makedepends"])
+    dirs = [os.path.join(repo, name) for repo in ("system", "main")
+            for name in sorted(os.listdir(os.path.join(root, repo)))]
+    # Device trees fetched into device/<vendor>/<device>.
+    devices = os.path.join(root, "device")
+    if os.path.isdir(devices):
+        dirs += [os.path.join("device", v, d) for v in sorted(os.listdir(devices))
+                 if os.path.isdir(os.path.join(devices, v))
+                 for d in sorted(os.listdir(os.path.join(devices, v)))]
+    for path in dirs:
+        apkbuild = os.path.join(root, path, "APKBUILD")
+        if os.path.isfile(apkbuild):
+            v = read(apkbuild)
+            ports[v["pkgname"][0]] = (path, v["depends"] + v["makedepends"])
     implicit = ["bionic", "libcxx"]
     done, out = set(), []
 

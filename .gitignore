@@ -4,3 +4,5 @@ out/
 *.cpio.gz
 *.img
 __pycache__/
+device/
+vendor/
