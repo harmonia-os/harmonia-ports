@@ -1,0 +1,12 @@
+service smoketest /system/bin/cf-smoketest
+    class main
+    user root
+    group root
+    oneshot
+    disabled
+
+on property:sys.boot_completed=1 && property:ro.boot.harmonia.smoketest=1
+    start smoketest
+
+on boot && property:ro.boot.harmonia.smoketest=1
+    setprop sys.boot_completed 1
