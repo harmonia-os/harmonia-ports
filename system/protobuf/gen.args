@@ -1,0 +1,12 @@
+--bp build/soong/Android.bp
+--bp external/protobuf/Android.bp
+--bp external/abseil-cpp/Android.bp
+--bp external/zlib/Android.bp
+--flag platform_sdk_version=36
+--sysroot-lib libc
+--sysroot-lib libm
+--sysroot-lib libdl
+--sysroot-lib liblog
+--sysroot-lib libz
+--shared libprotobuf-cpp-lite
+--shared libprotobuf-cpp-full

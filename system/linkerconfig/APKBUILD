@@ -1,0 +1,52 @@
+pkgname=linkerconfig
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Generates the dynamic linker namespace configuration"
+url="https://github.com/harmonia-os/android_system_linkerconfig"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbase liblog libtinyxml2 protobuf"
+makedepends="libbase liblog libtinyxml2 protobuf"
+options="!check"
+
+_gh=https://github.com/harmonia-os
+_linkerconfig=f260814c4b2beb98d4e3364e9204c92168c398d7
+_apex=8fd95b3592555da3403116752b674138eadd9a7e
+_soong=981d09833ae3cb5bf027ad5a0c9d49071c0b981e
+source="
+	linkerconfig-$_linkerconfig.tar::git+$_gh/android_system_linkerconfig#commit=$_linkerconfig
+	apex-$_apex.tar::git+$_gh/android_system_apex#commit=$_apex&path=libs/libapexutil,apexd/apex-info-list-cpp,proto
+	soong-linkerconfig-$_soong.tar::git+$_gh/android_build_soong#commit=$_soong&path=linkerconfig/proto
+	prelude.meson
+	linkerconfig-x86_64.meson
+	linkerconfig-aarch64.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/system "$_tree"/build
+	ln -sfn "$srcdir"/linkerconfig-$_linkerconfig "$_tree"/system/linkerconfig
+	ln -sfn "$srcdir"/apex-$_apex "$_tree"/system/apex
+	ln -sfn "$srcdir"/soong-linkerconfig-$_soong "$_tree"/build/soong
+	cat "$srcdir"/prelude.meson "$srcdir"/linkerconfig-$CARCH.meson > "$_tree"/meson.build
+}
+
+build() {
+	android-meson "$_tree" output
+	meson compile -C output
+}
+
+package() {
+	install -Dm755 output/linkerconfig "$pkgdir"/system/bin/linkerconfig
+	mkdir -p "$pkgdir"/linkerconfig
+}
+
+sha512sums="
+2dd79578e752bb1563ca094b4e48a0a9e39648f546f461e6353c3a7c6c6461e84fe579f0928658f6644a6373078909241fb05789987d90bbd229dbf4c5644ba4  linkerconfig-f260814c4b2beb98d4e3364e9204c92168c398d7.tar
+3fbe318bc26f7d6558fc7093b9706a0a5344a08acd21f6ddc1a23a9968e3fc3f5a53f3ccfa1a889661d42ef2e8534e478ac3a2f8550ca7118e5d3651d5957df4  apex-8fd95b3592555da3403116752b674138eadd9a7e.tar
+b9e72dc19e6ccee7cc972d02091d60dc84b059399d88a474edebd9e6c01386fa3ff5ae0d627f73ad0698b4217520f9872d76ced6c3792a3544525840f8919850  soong-linkerconfig-981d09833ae3cb5bf027ad5a0c9d49071c0b981e.tar
+29bc4e51f9386de762039af5ae7fd11382db405a46b8b5b201e37028caf06302268e8f80157278126bf1c617822755a051da55edc735d596a81a278d7353f935  prelude.meson
+cfe01bcfd3829f31267e50d755631ca42943b2fc22851cefad3b17b4eb18cd52eea7925af3f6777f7dc1e4da84e7bbc60f96bb9b957cd5276dfd119625d85c96  linkerconfig-x86_64.meson
+1d56dfbe1cf19bbff50a6e2259b9a74bb879c46fa5ca85d46fddba40e8cfefb5a2741b5be1bdb0f22d6c73403a2e71ba6ed1109ada5eaf09f96c6608b47a951b  linkerconfig-aarch64.meson
+"

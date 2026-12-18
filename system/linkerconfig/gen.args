@@ -1,0 +1,16 @@
+--bp build/soong/Android.bp
+--bp system/linkerconfig/Android.bp
+--bp system/apex/libs/libapexutil/Android.bp
+--bp system/apex/apexd/Android.bp
+--bp system/apex/proto/Android.bp
+--bp build/soong/linkerconfig/proto/Android.bp
+--flag platform_sdk_version=36
+--flag RELEASE_DEPRECATE_RUNTIME_APEX=true
+--sysroot-lib libc
+--sysroot-lib libm
+--sysroot-lib libdl
+--sysroot-lib liblog
+--sysroot-lib libbase
+--sysroot-lib libtinyxml2
+--sysroot-lib libprotobuf-cpp-lite
+--binary linkerconfig

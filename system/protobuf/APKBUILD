@@ -1,0 +1,57 @@
+pkgname=protobuf
+pkgver=33.5
+pkgrel=0
+pkgdesc="Protocol Buffers C++ runtime (lite and full)"
+url="https://android.googlesource.com/platform/external/protobuf"
+arch="x86_64 aarch64"
+license="BSD-3-Clause AND Apache-2.0"
+depends="liblog zlib"
+makedepends="liblog zlib"
+options="!check"
+
+_aosp=https://android.googlesource.com/platform
+_protobuf=db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab
+_abseil=474258796bcf112de75a1f89d022ba80b6d0b746
+source="
+	protobuf-$_protobuf.tar::git+$_aosp/external/protobuf#commit=$_protobuf&path=src,third_party,upb,upb_generator
+	abseil-cpp-$_abseil.tar::git+$_aosp/external/abseil-cpp#commit=$_abseil&path=absl
+	prelude.meson
+	protobuf-x86_64.meson
+	protobuf-aarch64.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/external
+	ln -sfn "$srcdir"/protobuf-$_protobuf "$_tree"/external/protobuf
+	ln -sfn "$srcdir"/abseil-cpp-$_abseil "$_tree"/external/abseil-cpp
+	cat "$srcdir"/prelude.meson "$srcdir"/protobuf-$CARCH.meson > "$_tree"/meson.build
+}
+
+build() {
+	android-meson "$_tree" output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+	local so
+	for so in protobuf-cpp-lite protobuf-cpp-full; do
+		ln -s lib$so-6.$pkgver.so "$pkgdir"/usr/lib/lib$so.so 2>/dev/null ||
+			[ -e "$pkgdir"/usr/lib/lib$so.so ]
+	done
+	(cd "$srcdir"/protobuf-$_protobuf/src && find google -name '*.h' -o -name '*.inc' |
+		while read -r h; do install -Dm644 "$h" "$pkgdir"/usr/include/"$h"; done)
+	install -m644 "$srcdir"/protobuf-$_protobuf/third_party/utf8_range/*.h "$pkgdir"/usr/include/
+	(cd "$srcdir"/abseil-cpp-$_abseil && find absl -name '*.h' -o -name '*.inc' |
+		while read -r h; do install -Dm644 "$h" "$pkgdir"/usr/include/"$h"; done)
+}
+
+sha512sums="
+6f7182fd4c8b8b33ebbdf5c2e0f85f14871b7926fa266c1fddc65f00e17612fd6eb50d4c4c54495cb520d846fcda4216a8fdcfadb6e7a0e40a58324ca216ef65  protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
+a3d74e6f7b4bb74e99bb30aa15426503e28ab6921d8f26bf294494db955da5741d943ba86637d726be844d9fe4c66a0e3293f6d80622799ead509dbe59e813d9  abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
+af7129001214e168d1b2772e30173823d7f92d44c6837219a9e8a5556b6aef69e8c23d872ec4cae4a7e172112439be149c5fa54e46626ddc09d9f55f03f8440b  prelude.meson
+25d18591e816f08be996b79f1a417e32b972464f42d13421fa56a9dabeb0238cf15387ebd52ec879b075942d1e6d67c0e511566ba63de346b17ed25634a6ef77  protobuf-x86_64.meson
+5063f668dc223e23846c0b33e2cc81fa504d7fe19c2dd35b18435417f74054a966ae3bb4cecd4103c8fa09280a29846ac7ba4e5a2694f8ecb561920bdfaf053c  protobuf-aarch64.meson
+"
