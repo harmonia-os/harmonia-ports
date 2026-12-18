@@ -1,0 +1,35 @@
+# Android utility library (libutils), built without Soong.
+pkgname=libutils
+pkgver=17.0.0
+pkgrel=0
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9     # LineageOS android_system_core, lineage-24.0
+pkgdesc="Android utility library"
+url="https://android.googlesource.com/platform/system/core"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog libbase libcutils libvndksupport"
+makedepends="liblog libbase libcutils libvndksupport"
+options="!check"
+source="
+	core-libutils-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libutils,libsystem/include
+	meson.build
+	"
+builddir="$srcdir/core-libutils-$_core/libutils"
+
+prepare() {
+	cp "$srcdir"/meson.build .
+}
+
+build() {
+	abuild-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+ba5c278fe5488eed4998003acd0bcf8bf192f4f849b6a28fbb8138956eca404b802042c20db6f8947919a6abdcd57136e1b69b8212ce101b87d21d107881ace5  core-libutils-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+06ef1ab900fd8d897e518a850cc965e74e612fd672b9e79245162c48985109589b9c5fd3c9da0f6455b1c661e5877835e22de95ad9175823de45928b8f3b982a  meson.build
+"

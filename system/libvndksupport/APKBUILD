@@ -1,0 +1,35 @@
+# Android vendor library loading support (libvndksupport), built without Soong.
+pkgname=libvndksupport
+pkgver=17.0.0
+pkgrel=0
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9     # LineageOS android_system_core, lineage-24.0
+pkgdesc="Android vendor namespace library loader"
+url="https://android.googlesource.com/platform/system/core"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog"
+makedepends="liblog"
+options="!check"
+source="
+	core-libvndksupport-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libvndksupport
+	meson.build
+	"
+builddir="$srcdir/core-libvndksupport-$_core/libvndksupport"
+
+prepare() {
+	cp "$srcdir"/meson.build .
+}
+
+build() {
+	abuild-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+a4776188c749933f2bd308dead11a378d41046895d3f22fd4137da65cc9fefd900c1d2c2c7cfc370a99e66ed288dbe6212a274f41766047f88b4a628a989ec24  core-libvndksupport-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+f5a637318cdcb14740ba7e4c15f9e16926387013160f107f2698738bbca2bef4c9da6e27cdffb7a0eee40f93a37e3d0a9750a1b7e7546bddfccec9620277260b  meson.build
+"

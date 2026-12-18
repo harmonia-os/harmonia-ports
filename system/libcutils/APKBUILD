@@ -1,0 +1,40 @@
+# Android C utility library (libcutils), built without Soong.
+pkgname=libcutils
+pkgver=17.0.0
+pkgrel=0
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9     # LineageOS android_system_core, lineage-24.0
+_bionic=ff3bb041547924ac1a7504e4b3bd3ea18169ca2f   # LineageOS android_bionic, lineage-24.0
+pkgdesc="Android C utility library"
+url="https://android.googlesource.com/platform/system/core"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog libbase"
+makedepends="liblog libbase"
+options="!check"
+source="
+	core-libcutils-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libcutils,libprocessgroup/include
+	bionic-libc-$_bionic.tar::git+https://github.com/LineageOS/android_bionic#commit=$_bionic&path=libc/async_safe,libc/private,libc/platform
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/core-libcutils-$_core/libcutils"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	abuild-meson -Dasync_safe_dir="$srcdir/bionic-libc-$_bionic/libc/async_safe" . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+0a680d20f96e66225d68b25bc231b6caa470bf0409090d1ade2e6ce1c6005bf915663148b64012dc91e45105e9f97d2ebf280021cb76e46661a58e7591b9096d  core-libcutils-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+0a7541b6bce07d9abae1d5cf89cd4c1a2d9881a8ccf6b5083ee44058140f9f35eea44345176a0857af894f184000ea75571cb21bf74915835cfd8a8c6469dfd7  bionic-libc-ff3bb041547924ac1a7504e4b3bd3ea18169ca2f.tar
+33fc04759bdd44dfa00b7ef64cd4cc66e48af2a3ab41972aca631032938772b98ade167fea36449f8c88604173b04ab547052eb4f417215050efd28ed77cba51  meson.build
+b0ed83d58bea932f6e7a53c0270bc422af1f897f4f7f92150cf5e5eed529c3584e6ec8295a0c31e724e21c442afb5e891693dd821ab835850873f5f79b688c7a  meson_options.txt
+"

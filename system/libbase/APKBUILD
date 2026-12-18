@@ -1,0 +1,40 @@
+# Android base library (libbase), built without Soong.
+pkgname=libbase
+pkgver=17.0.0
+pkgrel=0
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937   # AOSP platform/system/libbase
+_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed    # AOSP platform/external/fmtlib
+pkgdesc="Android base library"
+url="https://android.googlesource.com/platform/system/libbase"
+arch="x86_64 aarch64"
+license="Apache-2.0 AND MIT"
+depends="liblog"
+makedepends="liblog"
+options="!check"
+source="
+	libbase-src-$_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_libbase
+	fmtlib-$_fmtlib.tar::git+https://android.googlesource.com/platform/external/fmtlib#commit=$_fmtlib&path=include,src/format.cc,LICENSE
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/libbase-src-$_libbase"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	abuild-meson -Dfmtlib_dir="$srcdir/fmtlib-$_fmtlib" . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+bbda36c036eecb6c988535210c86a3e0591203b88710b493893c459d2b64be41cc62f6de5de50cf4f2e1fe0a72db5e60667d0f13d6919db2a87ece71fac4fe2d  libbase-src-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+c5f4fcc2ec8d033f3ce859e9db08c2201414962b539bc7d543f39ed70f8a85d0f0911647de17ecb679b53b093f85e653af8b31a34e61818885cfb977cda29f4c  fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+7b329612aab18d206ac5005ad97884bde241356c7c05e1f12659340e590c891947929c80421405412d2e5c5b14475b4f2d5c0270ed413afa72bf4078a9d936ae  meson.build
+7f44d69e8af07f502591133a4fa3a8dc2dca07598771f7f8ba838d8b9bfd2888121260e281d537daf9810517edcfd0821ffb41cbe320cfcfc7a288567fdfb21f  meson_options.txt
+"
