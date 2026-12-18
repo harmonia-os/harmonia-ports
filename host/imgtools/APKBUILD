@@ -1,0 +1,165 @@
+pkgname=imgtools
+pkgver=17.0.0
+_e2fsprogs=347a1592a840e193b9c52674227d72c9c3cc1a69
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_fs_mgr=b1dd5c6ccee0aa3019020925204ed72942a822be
+_extras=378b92d7f4511cb3f23a34fecc694b9704530374
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
+_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed
+_zlib=8731e6760935ad5289fd64c37d28155a0fa289e3
+_boringssl=0cd1f6a94b670e6b61af95a06e71e690ae8e3262
+_selinux=fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4
+_pcre=0198d28487954eb6dff5e2d086b3a635a4aa6e26
+_jsoncpp=97cca484243e0dadc1da054e63823a5ce7478e54
+_protobuf=db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab
+_abseil=474258796bcf112de75a1f89d022ba80b6d0b746
+_build=90d006387398ae6899145e6531a304500cfa0f70
+_avb=01ecfc9c3df4fbe3e785185742f3313252e70a18
+_fec=90857deb7973c0ca24c79b9c1809fc9667f32c4f
+_mkbootimg=4a27dd13adf9846e12d585d6fe99a375ebb58396
+_toybox=59a869a838cfadbf6bc41cb400471ca9d2cae9b5
+_apex=59d83a85755f8d9583c72483625d2bdb5f6e1d5c
+_aosp=https://android.googlesource.com/platform
+_los=https://github.com/LineageOS
+source="
+	e2fsprogs-$_e2fsprogs.tar::git+$_los/android_external_e2fsprogs#commit=$_e2fsprogs
+	core-$_core.tar::git+$_los/android_system_core#commit=$_core&path=include,libcutils,libcrypto_utils,libsparse,libsystem,libutils,mkbootfs
+	fs_mgr-$_fs_mgr.tar::git+$_los/android_system_fs_fs_mgr#commit=$_fs_mgr&path=Android.bp,liblp,include,libfstab,libstorage_literals
+	extras-$_extras.tar::git+$_los/android_system_extras#commit=$_extras&path=ext4_utils,partition_tools,libfec,verity/fec
+	libbase-$_libbase.tar::git+$_aosp/system/libbase#commit=$_libbase
+	logging-$_logging.tar::git+$_los/android_system_logging#commit=$_logging&path=liblog
+	fmtlib-$_fmtlib.tar::git+$_aosp/external/fmtlib#commit=$_fmtlib&path=Android.bp,include,src
+	zlib-$_zlib.tar::git+$_aosp/external/zlib#commit=$_zlib
+	boringssl-$_boringssl.tar::git+$_aosp/external/boringssl#commit=$_boringssl&path=src,Android.bp,sources.bp
+	selinux-$_selinux.tar::git+$_los/android_external_selinux#commit=$_selinux&path=libselinux
+	pcre-$_pcre.tar::git+$_aosp/external/pcre#commit=$_pcre
+	jsoncpp-$_jsoncpp.tar::git+$_aosp/external/jsoncpp#commit=$_jsoncpp
+	protobuf-$_protobuf.tar::git+$_aosp/external/protobuf#commit=$_protobuf&path=Android.bp,src,third_party,upb,upb_generator,python
+	abseil-cpp-$_abseil.tar::git+$_aosp/external/abseil-cpp#commit=$_abseil&path=Android.bp,absl
+	build-$_build.tar::git+$_los/android_build#commit=$_build&path=tools/releasetools
+	avb-$_avb.tar::git+$_los/android_external_avb#commit=$_avb&path=Android.bp,avbtool.py,libavb,test/data/testkey_rsa4096.pem,test/data/testkey_rsa2048.pem
+	fec-$_fec.tar::git+$_aosp/external/fec#commit=$_fec
+	mkbootimg-$_mkbootimg.tar::git+$_aosp/system/tools/mkbootimg#commit=$_mkbootimg
+	apex-$_apex.tar::git+$_los/android_system_apex#commit=$_apex&path=apexer/apex_manifest.py,proto/apex_manifest.proto
+	toybox-$_toybox.tar::git+$_aosp/external/toybox#commit=$_toybox
+	prelude.meson
+	imgtools.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/system/fs "$_tree"/external
+	ln -sfn "$srcdir"/e2fsprogs-$_e2fsprogs "$_tree"/external/e2fsprogs
+	ln -sfn "$srcdir"/core-$_core "$_tree"/system/core
+	ln -sfn "$srcdir"/fs_mgr-$_fs_mgr "$_tree"/system/fs/fs_mgr
+	ln -sfn "$srcdir"/extras-$_extras "$_tree"/system/extras
+	ln -sfn "$srcdir"/libbase-$_libbase "$_tree"/system/libbase
+	ln -sfn "$srcdir"/logging-$_logging "$_tree"/system/logging
+	ln -sfn "$srcdir"/fmtlib-$_fmtlib "$_tree"/external/fmtlib
+	ln -sfn "$srcdir"/zlib-$_zlib "$_tree"/external/zlib
+	ln -sfn "$srcdir"/boringssl-$_boringssl "$_tree"/external/boringssl
+	ln -sfn "$srcdir"/selinux-$_selinux "$_tree"/external/selinux
+	ln -sfn "$srcdir"/pcre-$_pcre "$_tree"/external/pcre
+	ln -sfn "$srcdir"/jsoncpp-$_jsoncpp "$_tree"/external/jsoncpp
+	ln -sfn "$srcdir"/protobuf-$_protobuf "$_tree"/external/protobuf
+	ln -sfn "$srcdir"/abseil-cpp-$_abseil "$_tree"/external/abseil-cpp
+	ln -sfn "$srcdir"/fec-$_fec "$_tree"/external/fec
+	ln -sfn "$srcdir"/avb-$_avb "$_tree"/external/avb
+	cat "$srcdir"/prelude.meson "$srcdir"/imgtools.meson > "$_tree"/meson.build
+}
+
+build() {
+	host-meson "$_tree" output
+	printf 'CONFIG_CPIO=y\nCONFIG_TOYBOX=y\n' > toybox.config
+	(cd toybox-$_toybox && make allnoconfig KCONFIG_ALLCONFIG="$srcdir"/toybox.config >/dev/null &&
+		make toybox)
+	meson compile -C output mke2fs e2fsdroid lpmake fec lpunpack img2simg simg2img mkbootfs
+}
+
+package() {
+	local b lib="$HOST_DIR"/lib/imgtools
+	for b in mke2fs e2fsdroid lpmake fec lpunpack img2simg simg2img mkbootfs; do
+		install -Dm755 output/$b "$HOST_DIR"/bin/$b
+	done
+	install -Dm755 toybox-$_toybox/toybox "$HOST_DIR"/bin/toybox
+	rm -rf "$lib"
+	mkdir -p "$lib"
+	cp -r build-$_build/tools/releasetools "$lib"/releasetools
+	cp -r mkbootimg-$_mkbootimg "$lib"/mkbootimg
+	install -Dm644 avb-$_avb/avbtool.py "$lib"/avb/avbtool.py
+	cp -r avb-$_avb/test "$lib"/avb/test
+	install -Dm644 apex-$_apex/apexer/apex_manifest.py "$lib"/apex/apex_manifest.py
+	(cd apex-$_apex/proto && protoc --python_out="$lib"/apex apex_manifest.proto)
+	install -Dm755 extras-$_extras/ext4_utils/mkuserimg_mke2fs.py "$lib"/ext4_utils/mkuserimg_mke2fs.py
+	install -Dm644 extras-$_extras/ext4_utils/mke2fs.conf "$lib"/ext4_utils/mke2fs.conf
+	_python_protobuf "$lib"/python
+	_wrap avbtool avb/avbtool.py
+	_wrap mkbootimg mkbootimg/mkbootimg.py
+	_wrap unpack_bootimg mkbootimg/unpack_bootimg.py
+	_wrap mkuserimg_mke2fs ext4_utils/mkuserimg_mke2fs.py
+	_wrap build_image releasetools/build_image.py
+	_wrap build_super_image releasetools/build_super_image.py
+	_wrap add_img_to_target_files releasetools/add_img_to_target_files.py
+}
+
+_python_protobuf() {
+	local pb="$srcdir"/protobuf-$_protobuf protos="" p
+	mkdir -p "$1"
+	(cd "$pb"/python && find google -name '*.py' ! -name '*_test.py' \
+		-exec install -Dm644 {} "$1"/{} \;)
+	for p in any api compiler/plugin descriptor duration empty field_mask \
+		source_context struct timestamp type wrappers; do
+		protos="$protos google/protobuf/$p.proto"
+	done
+	(cd "$pb"/src && protoc --python_out="$1" $protos)
+	(cd "$pb"/src && protoc google/protobuf/descriptor.proto \
+		--edition_defaults_minimum PROTO2 --edition_defaults_maximum 2024 \
+		--edition_defaults_out "$srcdir"/edition-defaults.binpb)
+	python3 -I -B -c '
+import sys
+data = open(sys.argv[1], "rb").read()
+esc = "".join("\\%03o" % b for b in data)
+tmpl = open(sys.argv[2]).read()
+open(sys.argv[3], "w").write(tmpl.replace("DEFAULTS_VALUE", esc))
+' "$srcdir"/edition-defaults.binpb \
+		"$pb"/python/google/protobuf/internal/python_edition_defaults.py.template \
+		"$1"/google/protobuf/internal/python_edition_defaults.py
+}
+
+_wrap() {
+	local l="$HOST_DIR"/lib/imgtools
+	cat > "$HOST_DIR"/bin/$1 <<-EOS
+	#!/bin/sh
+	export PYTHONPATH="$l/python:$l/releasetools:$l/apex:$l/avb:$l/mkbootimg:$l/ext4_utils"
+	export PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+	exec python3 -s -B "$l/$2" "\$@"
+	EOS
+	chmod 755 "$HOST_DIR"/bin/$1
+}
+
+sha512sums="
+a3cdfc9369655b0e6b758cc2a9ec88bfe129859b364e074fc60cd87476cdd6d209bfe11a434e90eb1cc742fa27ef4642763bf0eeda6e10024d765547370ebf7f  e2fsprogs-347a1592a840e193b9c52674227d72c9c3cc1a69.tar
+c8331af46f5f7e6f9345516be0de8e71882a95e5f204f3ccd8c63bcdaafafc2d5155509b2a80233bd1ddf27bea629642b87a3feb9bd11ee732b8693b33acc1fd  core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+28c81339d3f4e2ff4021925c20e35d69bb204bd5df2b5c643b054eb22b145554b2fb9444403dc3581e440e491f8522d5927e74b99c8e3f68cd88181202d13006  fs_mgr-b1dd5c6ccee0aa3019020925204ed72942a822be.tar
+6c1f25d19abe672c2c7f2ce2dea0ae3103a41ee535320371a46b083eb6dfa9a8acb79389596a7a05c73a72c0164dd0b60b34b9423457ca2200d7a3129047fe27  extras-378b92d7f4511cb3f23a34fecc694b9704530374.tar
+8d2ca7027a494164bc58683f871d017307f10cbf949e590b825eb7dca8cf75dde10b381e9c65c6e3b63aee1eef6ed060cd8c1c9394e5635eddc182bf3c8dcc46  libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+310c51a9cca9843a424c430766c8b87d8f0ccb2e4515380225f7e0ebc21e75457e19dd7c424e0b493f1305e2e634be28cd1cc763b9f0487b1c10a92697ca6181  fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+c77c82c2c21f4211a774650ad8a70c3d83ecd5bfabd5c37a0b3e92d13706deef7f2e3cf9a9b33305b6911c8e7633ca6938e4c5d0551a2f530ad19ebc9ac8ae42  zlib-8731e6760935ad5289fd64c37d28155a0fa289e3.tar
+e0441cdb38167857c9c9304b3274bb3fec71b11c80aec19a08abe91a874afde8ff3aab0aad52c947936fa0a1cf9bd58549d57ee5da29ba295b65db26bdbb1790  boringssl-0cd1f6a94b670e6b61af95a06e71e690ae8e3262.tar
+f747b8c51735f63775a1b1039e6e625c34a2639b774a57bb96f6cd2055c1dc607e894583ed6e4a894c312feac490fb4d94b7ef8e37ee552e6972b21c322870f1  selinux-fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4.tar
+84ddd7d46dd2d9aa96e9b58dc153650fdd2403f73dee058f18845e66dc68878ad9d38c5e3bd720c38d9d7b143e7f380661fb8d845453e67d383e0e901cbac5fd  pcre-0198d28487954eb6dff5e2d086b3a635a4aa6e26.tar
+8d92c9a99d1b0fb583e5426b52a99636a3708cfb49473661e1b09ea6d89ce5e48b8037090f84a7ef0802d454fddb0bfefbee639870d3d5562f67c14b6bfbf939  jsoncpp-97cca484243e0dadc1da054e63823a5ce7478e54.tar
+da33c0ebeb828f837da8ea1d48d54086a7be802023dfdaff434b7b28f3660aa0df4da1a0e802745c8e15c18fba9fef75e6d8d93ddd0f4d7407ee115e03e39825  protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
+57e08b614f2cd02644dd611e330e590b4ed7c07fd7517c05cf671c654d2b931a58060b48403cc7dca30a357590989d3181477797f0f7d04542eac17b67cb9a0f  abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
+b8b2c3e1c5cce8e1b313274371ddf68e343e3e5aa3a97913ef49db81aee7d3182e70c7d8c9a1b9742de37a46942f09cbb1c66ba656c5ea8cd657c0fa77cfa31e  build-90d006387398ae6899145e6531a304500cfa0f70.tar
+e2c9125c7ef1f559e480734772e9aeac82d30e3465e99130a8fcc5ed9ed4f7c09875940e6c14e1cba44b27c7cbf9cf57650bc788af89d44949a8477de028acfa  avb-01ecfc9c3df4fbe3e785185742f3313252e70a18.tar
+0335cc9a387e1afda5086c86bd9d55a29cae518190e7d632f4573c7159a5ca9bb7373bc9835eb347ac683284aba8205d526ac66c4ce68cb48dc9d23d8e9392e3  fec-90857deb7973c0ca24c79b9c1809fc9667f32c4f.tar
+45d0cd2ef6475210378d579cd6d55ce8ea7015622e0283b1aa248639f3bed2efa90cd04f42ae7d4c1cfb56fa692f0ce8db84bd4a86ec4c12a85dda8515ba8d27  mkbootimg-4a27dd13adf9846e12d585d6fe99a375ebb58396.tar
+e7c2bf8c38a3c3280ccd51040676badf31a870fb30268630f86f02ae55396593d2fb3c57d9e49bdfd0b4d1bc6628750113d4d96be856a508288ba984b2230ebb  apex-59d83a85755f8d9583c72483625d2bdb5f6e1d5c.tar
+de2c21bd74d1524b76ce95a16ad8a7747a0c0ebd141ea73b6361cd27aa1cc0c0596762ded5a75480eaa71067874c3946c26ce240d13ec5f6a707860977e19523  toybox-59a869a838cfadbf6bc41cb400471ca9d2cae9b5.tar
+f089a76781a28fb94880cffde6e773b3dc46881e6911afc80076e1a5d8cf540587ae6679e84789aea03f29c9008dbb8eabbb3cf86228a869648c471da973f491  prelude.meson
+607ca5909bdd679a03ca532f80df99df54af3e75651507352f4fe87c862f15d005a6b211d1bc9fc57a9a25ee095127707a076b420d4abf62f0887fd9adb3ef72  imgtools.meson
+"
