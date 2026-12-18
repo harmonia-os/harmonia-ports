@@ -253,7 +253,9 @@ class Gen:
     def sources(self, m):
         srcs = []
         for s in m.get('srcs', []):
-            if s.startswith('gen:'):
+            if s.startswith('gen:') and self.mods.get(s[4:], ('',))[0] == 'cc_object':
+                srcs.append(self.obj(s[4:]))
+            elif s.startswith('gen:'):
                 srcs.append(self.genrule(s[4:]))
             elif s.endswith('.proto'):
                 srcs.append(self.proto(s, m))
@@ -320,11 +322,11 @@ class Gen:
                          m.get('static_libs', []) + m.get('whole_static_libs', []))
         uses_libcxx = m.get('stl') != 'none' or libcxx_dep
         stl = '' if self.cfg.host or not uses_libcxx else 'libcxx_isystem + '
-        gens = [s for s in srcs if s.startswith('gen_')]
-        files = [s for s in srcs if not s.startswith('gen_')]
+        gens = [s for s in srcs if s.startswith(('gen_', 'obj_'))]
+        files = [s for s in srcs if not s.startswith(('gen_', 'obj_'))]
         csrc = [s for s in files if not s.endswith('.S')]
         ssrc = [s for s in files if s.endswith('.S')]
-        gen_s = [g for g in gens if self.gen_out(g).endswith('.S')]
+        gen_s = [g for g in gens if g.startswith('gen_') and self.gen_out(g).endswith('.S')]
         gen_c = [g for g in gens if g not in gen_s]
         hdrs = [self.gens[h] for h in m.get('generated_headers', []) if h in self.gens]
         parts = []
@@ -406,12 +408,22 @@ class Gen:
             self.externals.add('libclang_rt.builtins')
         stem = m.get('stem', name) + m.get('suffix', '')
         pfx, base = ('lib', stem[3:]) if stem.startswith('lib') else ('', stem)
+        inject = m.get('inject_bssl_hash')
+        suffix = ''
+        if inject:
+            link.append(q('-Wl,-soname,' + pfx + base + '.so'))
+            suffix = "\n  name_suffix: 'so.unhashed',"
         self.out.append(
             '%s = shared_library(%s,\n  objects: [%s%s_objs.extract_all_objects(recursive: true)],\n'
             '  link_with: [%s],\n  link_args: [%s],\n  link_depends: [%s],\n'
-            '  name_prefix: %s,\n  install: true)\n' % (
+            '  name_prefix: %s,%s\n  install: %s)\n' % (
                 var, q(base), ''.join(o + ', ' for o in objs), var, ', '.join(static + shared),
-                ', '.join(link), ', '.join(deps), q(pfx)))
+                ', '.join(link), ', '.join(deps), q(pfx), suffix, 'false' if inject else 'true'))
+        if inject:
+            self.out.append("%s_hashed = custom_target(%s,\n  input: %s,\n  output: %s,\n"
+                            "  command: [bssl_inject_hash, '@INPUT@', '@OUTPUT@'],\n"
+                            "  install: true, install_dir: get_option('libdir'))\n" % (
+                var, q(pfx + base + '.so.hashed'), var, q(pfx + base + '.so')))
         return var
 
     def binary(self, name):
@@ -477,9 +489,11 @@ class Gen:
         m = self.flat(name, 'static')
         objs = [self.obj(o) for o in m.get('objs', [])]
         self.static_lib_body(var + '_lib', name, m, [])
+        script = m.get('linker_script')
+        tflag = ("'-T', meson.current_source_dir() / %s, " % q(os.path.join(m['_dir'], script))) if script else ''
         self.out.append('%s = custom_target(%s,\n  input: [%s_lib%s],\n  output: %s,\n'
-                        "  command: [ld_r, '-r', '-o', '@OUTPUT@', '--whole-archive', '@INPUT@'],\n  build_by_default: true)\n" % (
-            var, q(name + '.o'), var, ''.join(', ' + o for o in objs), q(name + '.o')))
+                        "  command: [ld_r, '-r', %s'-o', '@OUTPUT@', '--whole-archive', '@INPUT@'],\n  build_by_default: true)\n" % (
+            var, q(name + '.o'), var, ''.join(', ' + o for o in objs), q(name + '.o'), tflag))
         return var
 
 
