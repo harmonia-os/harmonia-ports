@@ -1,1 +1,2 @@
-option('icu4x', type: 'string', description: 'path to libicu4x_bionic.a')
+option('bionic_rust_archive', type: 'string', description: 'path to librust_bionic.a')
+option('bionic_rust_headers', type: 'string', description: 'directory with rustc_demangle.h')

@@ -1,0 +1,27 @@
+pkgname=libcxx
+pkgver=r584948b
+pkgrel=0
+pkgdesc="LLVM libc++ and libunwind from the Android clang toolchain"
+url="https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86"
+arch="x86_64 aarch64"
+license="Apache-2.0 WITH LLVM-exception"
+depends="bionic"
+options="!check !strip"
+source=""
+builddir="$srcdir"
+
+build() {
+	[ "$(cat "$HOST_DIR/.installed/clang")" = "$pkgver" ]
+}
+
+package() {
+	local res
+	res="$("$CLANG_DIR"/bin/clang -print-resource-dir)"
+	mkdir -p "$pkgdir"/usr/include/c++/v1 "$pkgdir"/usr/lib
+	cp -aL "$CLANG_DIR"/include/c++/v1/. "$pkgdir"/usr/include/c++/v1/
+	rm -f "$pkgdir"/usr/include/c++/v1/__config_site
+	cp -aL "$CLANG_DIR"/android_libc++/platform/$CARCH/include/c++/v1/. "$pkgdir"/usr/include/c++/v1/
+	install -m755 "$CLANG_DIR"/android_libc++/platform/$CARCH/lib/libc++.so "$pkgdir"/usr/lib/
+	install -m644 "$CLANG_DIR"/android_libc++/platform/$CARCH/lib/libc++demangle.a "$pkgdir"/usr/lib/
+	install -m644 "$res"/lib/linux/$CARCH/libunwind.a "$pkgdir"/usr/lib/
+}

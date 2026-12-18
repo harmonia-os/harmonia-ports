@@ -29,3 +29,5 @@ icu_provider	icu_provider	2.1.1	2021	lib	alloc,baked	-	icu_locale_core,stable_de
 unicode_bidi	unicode-bidi	0.3.18	2018	lib	hardcoded-data	-	-	-
 icu_properties	icu_properties	2.1.2	2021	lib	alloc,compiled_data,unicode_bidi	-	icu_collections,icu_locale_core,icu_properties_data,icu_provider,unicode_bidi,zerotrie,zerovec	-
 icu_casemap	icu_casemap	2.1.1	2021	lib	compiled_data	-	icu_casemap_data,icu_collections,icu_locale_core,icu_properties,icu_provider,potential_utf,writeable,zerovec	-
+rustc_demangle	rustc-demangle	0.1.27	2015	lib	-	-	-	-
+rustc_demangle_static	rustc-demangle-capi	0.1.1	2015	lib	-	-	rustc_demangle	-

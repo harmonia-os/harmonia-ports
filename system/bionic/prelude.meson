@@ -1,5 +1,3 @@
-# Hand-written part of bionic's build; prepare() appends bionic-$CARCH.meson,
-# which scripts/bp-to-meson.py generated from the Android.bp files.
 project('bionic', 'c', 'cpp',
   version: '17.0.0',
   default_options: ['warning_level=0', 'b_staticpic=true', 'b_asneeded=false'])
@@ -8,23 +6,31 @@ cc = meson.get_compiler('c')
 arch = host_machine.cpu_family()
 triple = arch + '-linux-android'
 
-# Linker for cc_object (ld -r)
 ld_r = find_program(triple + '-ld')
+objcopy = find_program(triple + '-objcopy')
+protoc = find_program('aprotoc')
 
-# compiler-rt and libunwind come with the clang toolchain, as in Soong
 resdir = run_command(cc.cmd_array() + ['-print-resource-dir'], check: true).stdout().strip()
+clangdir = resdir / '..' / '..' / '..'
 rtdir = resdir / 'lib' / 'linux'
-# (link arguments: archive paths)
+libcxxdir = clangdir / 'android_libc++'
+
 ext_libclang_rt_builtins = rtdir / 'libclang_rt.builtins-' + arch + '-android.a'
 ext_libunwind_exported = rtdir / arch / 'libunwind-exported.a'
+ext_libunwind = rtdir / arch / 'libunwind.a'
+ext_libc___static_noexcept = libcxxdir / 'platform_noexcept' / arch / 'lib' / 'libc++_static_noexcept.a'
+ext_libc__demangle_noexcept = libcxxdir / 'platform_noexcept' / arch / 'lib' / 'libc++demangle_noexcept.a'
 
-# Rust: ICU4X tables plus the no_std panic/alloc runtime, one archive
-ext_libicu4x_bionic = get_option('icu4x')
-ext_libbionic_panic_abort = []  # in libicu4x_bionic.a
+libcxx_isystem = [
+  '-isystem', libcxxdir / 'platform' / arch / 'include' / 'c++' / 'v1',
+  '-isystem', clangdir / 'include' / 'c++' / 'v1',
+]
+
+ext_libicu4x_bionic = get_option('bionic_rust_archive')
+ext_libbionic_panic_abort = []
 ext_liblibc_alloc_rust = []
+ext_librustc_demangle_static = []
 
-# bionic is built against its own headers only; the toolchain wrapper's
-# -stdlib=libc++ is unused here.
 add_project_arguments('-nostdlibinc', '-Wno-unused-command-line-argument',
-  language: ['c', 'cpp'])
+  '-I' + get_option('bionic_rust_headers'), language: ['c', 'cpp'])
 

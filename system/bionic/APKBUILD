@@ -1,62 +1,100 @@
-# Android C library, math library, dynamic linker interfaces (bionic), built without Soong.
 pkgname=bionic
 pkgver=17.0.0
 pkgrel=0
-_bionic=ff3bb041547924ac1a7504e4b3bd3ea18169ca2f    # LineageOS android_bionic, lineage-24.0
-_scudo=15715589eebe155c799ce6fe27005bc8775b86ad     # AOSP external/scudo, android-17.0.0_r1
-_gwpasan=54826e96fc883088ac6cfc80240c094e671d6e24   # AOSP external/gwp_asan
-_aor=498b3de1a06e8cd87b2f9d49d1d8a23ebba5cc5a       # AOSP external/arm-optimized-routines
-_llvmlibc=95e08d1d4ccefa41921bc00a369008f7618b7101  # AOSP external/llvm-libc
-_core=65d661b1a536701e8b118be4e9728d7b5ca727c9      # LineageOS android_system_core
-_build=90d006387398ae6899145e6531a304500cfa0f70     # LineageOS android_build, lineage-24.0
-_hwy=94b90ab8cb9df9b3719a64751ea2fcb62caa3391        # AOSP external/google-highway, android-17.0.0_r1
-_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8   # LineageOS android_system_logging
-pkgdesc="Android C library (bionic)"
+pkgdesc="Android C library, math library and dynamic linker (bionic)"
 url="https://android.googlesource.com/platform/bionic"
 arch="x86_64 aarch64"
 license="BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC AND Apache-2.0"
-makedepends="libicu4x-bionic"
-options="!check"
+makedepends="bionic-rust"
+options="!check !strip"
+
 _aosp=https://android.googlesource.com/platform
+_los=https://github.com/LineageOS
+_hos=https://github.com/harmonia-os
+_bionic=ff3bb041547924ac1a7504e4b3bd3ea18169ca2f
+_scudo=15715589eebe155c799ce6fe27005bc8775b86ad
+_gwpasan=54826e96fc883088ac6cfc80240c094e671d6e24
+_aor=498b3de1a06e8cd87b2f9d49d1d8a23ebba5cc5a
+_llvmlibc=95e08d1d4ccefa41921bc00a369008f7618b7101
+_hwy=94b90ab8cb9df9b3719a64751ea2fcb62caa3391
+_zlib=8731e6760935ad5289fd64c37d28155a0fa289e3
+_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed
+_lzma=ff4977aa409384e7622a53230323981a785e621d
+_zstd=1bfdf8aef6bdec0e817c1f75aeaf382db22de668
+_protobuf=db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab
+_abseil=474258796bcf112de75a1f89d022ba80b6d0b746
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
+_ziparchive=8908f2ad624aa8b7ed15b2f877e0a26fb1156553
+_procinfo=b58259e79c58deb1132e11d74ea90a2dc441d84f
+_unwinding=14d0656237d45c7745afa635295066a913f0791b
+_googletest=9bcfc87429e9a9e02ccf2b8424b748f05c4842a5
+_build=90d006387398ae6899145e6531a304500cfa0f70
+
 source="
-	bionic-$_bionic.tar::git+https://github.com/LineageOS/android_bionic#commit=$_bionic&path=libc,libm,libdl,libstdc++,linker,tools
+	bionic-$_bionic.tar::git+$_los/android_bionic#commit=$_bionic&path=libc,libm,libdl,libstdc++,linker,tools
 	scudo-$_scudo.tar::git+$_aosp/external/scudo#commit=$_scudo
 	gwp_asan-$_gwpasan.tar::git+$_aosp/external/gwp_asan#commit=$_gwpasan
 	arm-optimized-routines-$_aor.tar::git+$_aosp/external/arm-optimized-routines#commit=$_aor
 	llvm-libc-$_llvmlibc.tar::git+$_aosp/external/llvm-libc#commit=$_llvmlibc
-	system-core-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libcutils/include,property_service/libpropertyinfoparser
 	google-highway-$_hwy.tar::git+$_aosp/external/google-highway#commit=$_hwy&path=hwy
-	logging-$_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_logging&path=liblog/include
-	build-fs_config-$_build.tar::git+https://github.com/LineageOS/android_build#commit=$_build&path=tools/fs_config
+	zlib-$_zlib.tar::git+$_aosp/external/zlib#commit=$_zlib
+	fmtlib-$_fmtlib.tar::git+$_aosp/external/fmtlib#commit=$_fmtlib&path=include,src
+	lzma-$_lzma.tar::git+$_aosp/external/lzma#commit=$_lzma&path=C
+	zstd-$_zstd.tar::git+$_los/android_external_zstd#commit=$_zstd&path=lib
+	protobuf-$_protobuf.tar::git+$_aosp/external/protobuf#commit=$_protobuf&path=src,third_party,upb,upb_generator
+	abseil-cpp-$_abseil.tar::git+$_aosp/external/abseil-cpp#commit=$_abseil&path=absl
+	system-core-$_core.tar::git+$_los/android_system_core#commit=$_core&path=debuggerd,include,libcutils,libutils,libsystem,property_service/libpropertyinfoparser
+	logging-$_logging.tar::git+$_los/android_system_logging#commit=$_logging&path=liblog
+	libbase-$_libbase.tar::git+$_aosp/system/libbase#commit=$_libbase
+	libziparchive-$_ziparchive.tar::git+$_los/android_system_libziparchive#commit=$_ziparchive
+	libprocinfo-$_procinfo.tar::git+$_aosp/system/libprocinfo#commit=$_procinfo
+	unwinding-$_unwinding.tar::git+$_hos/android_system_unwinding#commit=$_unwinding&path=libunwindstack
+	googletest-$_googletest.tar::git+$_aosp/external/googletest#commit=$_googletest&path=googletest/include
+	build-fs_config-$_build.tar::git+$_los/android_build#commit=$_build&path=tools/fs_config
 	prelude.meson
 	bionic-x86_64.meson
+	bionic-aarch64.meson
 	meson_options.txt
 	"
 builddir="$srcdir"
 _tree="$srcdir/tree"
 
+_link() {
+	mkdir -p "$(dirname "$_tree/$2")"
+	ln -sfn "$srcdir/$1" "$_tree/$2"
+}
+
 prepare() {
-	# Lay the sources out as in the Android tree; the generated build uses
-	# tree-relative paths.
-	mkdir -p "$_tree"/external "$_tree"/system "$_tree"/build
-	ln -sfn "$srcdir"/bionic-$_bionic "$_tree"/bionic
-	ln -sfn "$srcdir"/scudo-$_scudo "$_tree"/external/scudo
-	ln -sfn "$srcdir"/gwp_asan-$_gwpasan "$_tree"/external/gwp_asan
-	ln -sfn "$srcdir"/arm-optimized-routines-$_aor "$_tree"/external/arm-optimized-routines
-	ln -sfn "$srcdir"/llvm-libc-$_llvmlibc "$_tree"/external/llvm-libc
-	ln -sfn "$srcdir"/system-core-$_core "$_tree"/system/core
-	ln -sfn "$srcdir"/build-fs_config-$_build "$_tree"/build/make
-	ln -sfn "$srcdir"/logging-$_logging "$_tree"/system/logging
-	ln -sfn "$srcdir"/google-highway-$_hwy "$_tree"/external/google-highway
+	_link bionic-$_bionic bionic
+	_link scudo-$_scudo external/scudo
+	_link gwp_asan-$_gwpasan external/gwp_asan
+	_link arm-optimized-routines-$_aor external/arm-optimized-routines
+	_link llvm-libc-$_llvmlibc external/llvm-libc
+	_link google-highway-$_hwy external/google-highway
+	_link zlib-$_zlib external/zlib
+	_link fmtlib-$_fmtlib external/fmtlib
+	_link lzma-$_lzma external/lzma
+	_link zstd-$_zstd external/zstd
+	_link protobuf-$_protobuf external/protobuf
+	_link abseil-cpp-$_abseil external/abseil-cpp
+	_link system-core-$_core system/core
+	_link logging-$_logging system/logging
+	_link libbase-$_libbase system/libbase
+	_link libziparchive-$_ziparchive system/libziparchive
+	_link libprocinfo-$_procinfo system/libprocinfo
+	_link unwinding-$_unwinding system/unwinding
+	_link googletest-$_googletest external/googletest
+	_link build-fs_config-$_build build/make
 	cat "$srcdir"/prelude.meson "$srcdir"/bionic-$CARCH.meson > "$_tree"/meson.build
 	cp "$srcdir"/meson_options.txt "$_tree"/
+	printf '[properties]\nskip_sanity_check = true\n' > "$srcdir"/bootstrap.ini
 }
 
 build() {
-	# bionic is built against its own headers only
-	CFLAGS="" \
-	CXXFLAGS="" \
-	android-meson -Dicu4x="$SYSROOT"/usr/lib/bionic/libicu4x_bionic.a "$_tree" output
+	android-meson --cross-file "$srcdir"/bootstrap.ini -Dbionic_rust_archive="$SYSROOT"/usr/lib/bionic/librust_bionic.a \
+		-Dbionic_rust_headers="$SYSROOT"/usr/include/bionic "$_tree" output
 	meson compile -C output
 }
 
@@ -73,20 +111,43 @@ package() {
 	esac
 	cp -r "$l"/kernel/android/uapi/linux/. "$inc"/linux/
 	cp -r "$l"/kernel/android/scsi/scsi "$inc"/
-	for o in output/crt*.o; do install -m644 "$o" "$pkgdir"/usr/lib/; done
+	for o in output/crt*.o; do
+		install -m644 "$o" "$pkgdir"/usr/lib/
+	done
+	local f
+	for f in "$pkgdir"/usr/lib/*.so; do
+		"$STRIP" --strip-unneeded "$f"
+	done
+	"$STRIP" --strip-debug "$pkgdir"/usr/bin/linker64
+	"$AR" rcs "$pkgdir"/usr/lib/libpthread.a
+	"$AR" rcs "$pkgdir"/usr/lib/librt.a
+	mkdir -p "$pkgdir"/system/bin
+	ln -s /usr/bin/linker64 "$pkgdir"/system/bin/linker64
 }
 
 sha512sums="
-4dc00907ed81ec5417f7dcb60c22e020096c0c0414d1900da0fb4bc5a0220fc425f0d15459c837b6c9477f07cf280d6be16b4ea5170c4b1845b102b0dc23b556  arm-optimized-routines-498b3de1a06e8cd87b2f9d49d1d8a23ebba5cc5a.tar
 52c5d312342d4869cb5215d6a1181bfca9cf968fa9bf8d2d652935e4c30b4237037c07e109436bfd09e904918c4c0274b5dde8a8f7979bddf9b31d3f7b158bff  bionic-ff3bb041547924ac1a7504e4b3bd3ea18169ca2f.tar
-511a5ee82e8f849e2ad9cb36470660b8a31c7d78b08136bfe5eba9a0b87f319eff2210a9ae5f9c865239c72069cc6bdf53f27681435707aeda981e2a91c1f9f4  build-fs_config-90d006387398ae6899145e6531a304500cfa0f70.tar
-6343a1ab7d2de8d5492760472b4a27f122b82533a3a205a04544bf3bcbc1bee4748e61a11ff6c5daaceb5705a2ad0f0956350c13c11f13ad43ef8726628c4215  google-highway-94b90ab8cb9df9b3719a64751ea2fcb62caa3391.tar
-7a7fccc50760510996ed216603ade291d42d108fcd4021eb63a0c87456a588977779d6d39c0007c640bf2c28d0664c4bf4ad5e5361e942382ab7afe9f7a0e1a4  gwp_asan-54826e96fc883088ac6cfc80240c094e671d6e24.tar
-8b6221f2ce8d603ff465611d9a8bb0c0476247914cd43c4c3f872f268c5bf9b4d8beb732aef518cc21b13ba09b316353d5b74d92dcd9d03c7e1c902cfb7a2622  llvm-libc-95e08d1d4ccefa41921bc00a369008f7618b7101.tar
-8ad22a043e80edc758f2e2c97e15f1eb5e59b4c3648e4ae0aa5f21323befa04fa3417a2d82655e95b4fc44818ba9dc8dc42264216ef4589451856d2d9386f6ba  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
 c3482c1b14ccb8954ea9ecf4e05ec0caa8e85d233db80391640b2c99e705485ad040cbf65d2d4468a67760008c29b82fea22f42ed6f41c8d6ea1e3c0338f646e  scudo-15715589eebe155c799ce6fe27005bc8775b86ad.tar
-c8622fbdfc61014318e5f5c32c7654c31f4c87b7f09226a63f762a15022284c45cda91a4c47fb3d9907abb7642e7f1551476c9e20e6915ffb6a9bab805f551f7  system-core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
-d7f3d5319cc13e7f66e87a7d70a6f9fdc580bb6626bf60b41deb4cdc186ece3ee96e62058f8bd50cfdc8b5ecc8c13d771dd87041395ae8ea3a3d10a5affa41b7  prelude.meson
-f9bf15bafc20f1c44c1903823b198dbe5118b31fad16689b37d1067b5e3465583fd5a3e6b1da73862b2c795640a82e7dcee60946ddd04bd83097627ab981294a  bionic-x86_64.meson
-f45cf5ee3a14d09903ca02c67ffcdf18993e3c00c43b68f6264c0d11cc3be4e72132d8b1b20f0697bd8011b94830ec5ec713445458451f72ead3708684f20210  meson_options.txt
+7a7fccc50760510996ed216603ade291d42d108fcd4021eb63a0c87456a588977779d6d39c0007c640bf2c28d0664c4bf4ad5e5361e942382ab7afe9f7a0e1a4  gwp_asan-54826e96fc883088ac6cfc80240c094e671d6e24.tar
+4dc00907ed81ec5417f7dcb60c22e020096c0c0414d1900da0fb4bc5a0220fc425f0d15459c837b6c9477f07cf280d6be16b4ea5170c4b1845b102b0dc23b556  arm-optimized-routines-498b3de1a06e8cd87b2f9d49d1d8a23ebba5cc5a.tar
+8b6221f2ce8d603ff465611d9a8bb0c0476247914cd43c4c3f872f268c5bf9b4d8beb732aef518cc21b13ba09b316353d5b74d92dcd9d03c7e1c902cfb7a2622  llvm-libc-95e08d1d4ccefa41921bc00a369008f7618b7101.tar
+6343a1ab7d2de8d5492760472b4a27f122b82533a3a205a04544bf3bcbc1bee4748e61a11ff6c5daaceb5705a2ad0f0956350c13c11f13ad43ef8726628c4215  google-highway-94b90ab8cb9df9b3719a64751ea2fcb62caa3391.tar
+c77c82c2c21f4211a774650ad8a70c3d83ecd5bfabd5c37a0b3e92d13706deef7f2e3cf9a9b33305b6911c8e7633ca6938e4c5d0551a2f530ad19ebc9ac8ae42  zlib-8731e6760935ad5289fd64c37d28155a0fa289e3.tar
+f09e289a490fd8a10888dee0c66b1d66f909c6ca2e456fb25cf15d255221edc6594336158e3207156e0dc5117ad49c242014c38f3b391efd6db3adb2dc652b67  fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+2bad50f5dddee580f9b769a1dc3a8527c70129c071f1d2c8630c4d4446690ad80c9378d07f63d4238727af771f72e7347d0f0a35dda3eb18ff7a639f99496384  lzma-ff4977aa409384e7622a53230323981a785e621d.tar
+d6301e86bcd524aa11f053abf5b87e8dcae0c21342d28ec8573ecd9eec647ab675583f35a3a7cdd1666b1ddae89001f10fb6257c2de70595a293202b8279ff1d  zstd-1bfdf8aef6bdec0e817c1f75aeaf382db22de668.tar
+6f7182fd4c8b8b33ebbdf5c2e0f85f14871b7926fa266c1fddc65f00e17612fd6eb50d4c4c54495cb520d846fcda4216a8fdcfadb6e7a0e40a58324ca216ef65  protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
+a3d74e6f7b4bb74e99bb30aa15426503e28ab6921d8f26bf294494db955da5741d943ba86637d726be844d9fe4c66a0e3293f6d80622799ead509dbe59e813d9  abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
+fb0e241e19628021ba6d7a0cfd4fc049fc5a77fc0df20b27dc4bee0fad5d267927570711180452953e0b8414ef4c70a62d8561f43ee6d09bc0362a83b2430fa1  system-core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+8d2ca7027a494164bc58683f871d017307f10cbf949e590b825eb7dca8cf75dde10b381e9c65c6e3b63aee1eef6ed060cd8c1c9394e5635eddc182bf3c8dcc46  libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+ada1fa25036d19df5928134fabbc06b7a5718f65cd2bec31f42a3cb889161856e4be7f720815b1d3a1fc57a9024a2aee4bf88f30dcc1d47d6c72747eeb459f01  libziparchive-8908f2ad624aa8b7ed15b2f877e0a26fb1156553.tar
+3c79eca8f1cf0958a2953450f2e4c2e815b39734e05a82ee407d9fa60b0595cd6f2c22f91f5587cd742dec5ce82a5873442265c6bad41aed672b3a3d6525e24e  libprocinfo-b58259e79c58deb1132e11d74ea90a2dc441d84f.tar
+c9725492c2666855656cf025620ba98f965f9129492ec5e516b087572d563f4de93f291bb97ff8f6064edf8ed3ca89154db42dea149f557a3966fc0a84405723  unwinding-14d0656237d45c7745afa635295066a913f0791b.tar
+37dbcd4ff5db2e9788a80090d86d3ee9854f786f82619541aacf84c096f7154ba09dd0059eb27a0ce747e58393321816585567a40181148a989a56914df204b4  googletest-9bcfc87429e9a9e02ccf2b8424b748f05c4842a5.tar
+511a5ee82e8f849e2ad9cb36470660b8a31c7d78b08136bfe5eba9a0b87f319eff2210a9ae5f9c865239c72069cc6bdf53f27681435707aeda981e2a91c1f9f4  build-fs_config-90d006387398ae6899145e6531a304500cfa0f70.tar
+915755c84f849ee4d79d2061d1f55d280379e617043a6907146c2f80d7f1218fdf02fe239ed127df99d08769f4824aab8ea2d11782c4c27190c4086c420d67fc  prelude.meson
+d9bacece207e1fd967f3cadb1483192f033c6fa81e2edc138f1f84d1537f19e06267ce64bd5f2f3fd7089174886c7967bea5514de5a583b5b1a629491e694896  bionic-x86_64.meson
+ba3e941cdd8ebbf1b4d8ec4293fa7eeec5f4618d3037cc48259572e3a7ee9fbcea2f57d3b597531e13d4855b8c20e1fd00abe47df204ec7fff6696d8c42ec053  bionic-aarch64.meson
+6179776e880ce50c2cc0834f3d91225590198906635003206155e392c008239f5337db7fb926038c9489bb99bc511afe00d5c737a492e91e4896ed3198f142e7  meson_options.txt
 "
