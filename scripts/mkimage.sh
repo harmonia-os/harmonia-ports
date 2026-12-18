@@ -57,10 +57,13 @@ mkdir -p "$r"/{dev,proc,sys,mnt,debug_ramdisk,second_stage_resources,metadata,sy
 cp "$ROOT/init" "$r/init"
 cp "$ROOT"/vendor/etc/fstab.* "$r/" 2>/dev/null || true
 cp "$ROOT"/vendor/lib/modules/* "$r/lib/modules/" 2>/dev/null || true
-if grep -qx "init_boot=true" "$DEV_DIR/misc_info.txt"; then
-	mkdir -p "$TF/INIT_BOOT"
-	cp -a "$WORK/RAMDISK" "$TF/INIT_BOOT/RAMDISK"
-fi
+# Both go in as Make lays them out; misc_info.txt (init_boot, no_boot,
+# mkbootimg_args...) decides which images releasetools builds from them.
+mkdir -p "$TF/INIT_BOOT" "$TF/BOOT"
+cp -a "$WORK/RAMDISK" "$TF/INIT_BOOT/RAMDISK"
+cp -a "$WORK/RAMDISK" "$TF/BOOT/RAMDISK"
+# The device's kernel, cmdline, dtb, base and pagesize, if it ships them.
+[ ! -d "$ROOT/boot" ] || cp -a "$ROOT/boot/." "$TF/BOOT/"
 mkbootfs "$WORK/RAMDISK" | gzip -9n > "$OUT/ramdisk.img"
 
 # misc_info: the device's board config plus host tool locations.
