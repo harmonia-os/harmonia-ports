@@ -1,0 +1,389 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 22:45:40 +0300
+Subject: [PATCH] init: Parse apex-info-list with tinyxml2 and drop lmkd and
+ ART deps
+
+Change-Id: I900d97bbdb570893fbc7da379afe43633b685e32
+---
+ debuggerd/Android.bp  |  32 -----------
+ init/Android.bp       |  17 ++----
+ init/init.cpp         |  35 +----------
+ init/lmkd_service.cpp | 131 ------------------------------------------
+ init/lmkd_service.h   |  16 ------
+ init/service.cpp      |  12 ----
+ 6 files changed, 7 insertions(+), 236 deletions(-)
+ delete mode 100644 init/lmkd_service.cpp
+
+diff --git a/debuggerd/Android.bp b/debuggerd/Android.bp
+index c326ddbce..ce2c7f201 100644
+--- a/debuggerd/Android.bp
++++ b/debuggerd/Android.bp
+@@ -292,38 +292,6 @@ cc_library_static {
+         "libscudo",
+     ],
+ 
+-    target: {
+-        recovery: {
+-            exclude_static_libs: [
+-                "libdexfile_support",
+-            ],
+-            exclude_runtime_libs: [
+-                "libdexfile",
+-            ],
+-        },
+-        vendor_ramdisk: {
+-            exclude_static_libs: [
+-                "libdexfile_support",
+-            ],
+-            exclude_runtime_libs: [
+-                "libdexfile",
+-            ],
+-        },
+-        ramdisk: {
+-            exclude_static_libs: [
+-                "libdexfile_support",
+-            ],
+-            exclude_runtime_libs: [
+-                "libdexfile",
+-            ],
+-        },
+-        android: {
+-            runtime_libs: [
+-                "libdexfile", // libdexfile_support dependency
+-            ],
+-        },
+-    },
+-
+     product_variables: {
+         debuggable: {
+             cflags: ["-DROOT_POSSIBLE"],
+diff --git a/init/Android.bp b/init/Android.bp
+index 703542f34..7935ac395 100644
+--- a/init/Android.bp
++++ b/init/Android.bp
+@@ -73,7 +73,6 @@ init_device_sources = [
+     "first_stage_console.cpp",
+     "fscrypt_init_extensions.cpp",
+     "init.cpp",
+-    "lmkd_service.cpp",
+     "modalias_handler.cpp",
+     "mount_handler.cpp",
+     "mount_namespace.cpp",
+@@ -185,7 +184,6 @@ libinit_cc_defaults {
+         "libavb",
+         "libavf_cc_flags",
+         "libbootloader_message",
+-        "liblmkd_utils",
+         "liblz4",
+         "libzstd",
+         "libmodprobe",
+@@ -195,7 +193,6 @@ libinit_cc_defaults {
+         "libpropertyinfoparser",
+         "libsnapshot_cow",
+         "libsnapshot_init",
+-        "libxml2",
+         "update_metadata-protos",
+         "libgenfslabelsversion.ffi",
+     ],
+@@ -239,9 +236,6 @@ cc_defaults {
+     ],
+     srcs: init_common_sources + init_device_sources,
+     export_include_dirs: ["."],
+-    generated_sources: [
+-        "apex-info-list",
+-    ],
+     whole_static_libs: [
+         "libcap",
+     ] + select(soong_config_variable("libinit", "vendor_init_lib"), {
+@@ -254,7 +248,9 @@ cc_defaults {
+         export_proto_headers: true,
+     },
+     static_libs: [
++        "apex-info-list-tinyxml",
+         "libinit_flags",
++        "libtinyxml2",
+         "libueventd_flags",
+     ],
+ 
+@@ -262,10 +258,8 @@ cc_defaults {
+         recovery: {
+             cflags: ["-DRECOVERY"],
+             exclude_static_libs: [
+-                "libxml2",
+-            ],
+-            exclude_generated_sources: [
+-                "apex-info-list",
++                "apex-info-list-tinyxml",
++                "libtinyxml2",
+             ],
+             exclude_shared_libs: [
+                 "libbinder",
+@@ -354,9 +348,6 @@ cc_binary {
+     static_libs: ["libinit"],
+     recovery: true,
+     cflags: ["-DRECOVERY"],
+-    exclude_static_libs: [
+-        "libxml2",
+-    ],
+     exclude_shared_libs: [
+         "libbinder",
+         "libutils",
+diff --git a/init/init.cpp b/init/init.cpp
+index aec2688fc..dc40041b3 100644
+--- a/init/init.cpp
++++ b/init/init.cpp
+@@ -96,7 +96,7 @@
+ #include "tradeinmode.h"
+ #include "util.h"
+ 
+-#ifndef RECOVERY
++#if !defined(RECOVERY)
+ #include "com_android_apex.h"
+ #endif  // RECOVERY
+ 
+@@ -291,42 +291,13 @@ Parser CreateParser(ActionManager& action_manager, ServiceList& service_list) {
+     return parser;
+ }
+ 
+-#ifndef RECOVERY
+-template <typename T>
+-struct LibXmlErrorHandler {
+-    T handler_;
+-    template <typename Handler>
+-    LibXmlErrorHandler(Handler&& handler) : handler_(std::move(handler)) {
+-        xmlSetGenericErrorFunc(nullptr, &ErrorHandler);
+-    }
+-    ~LibXmlErrorHandler() { xmlSetGenericErrorFunc(nullptr, nullptr); }
+-    static void ErrorHandler(void*, const char* msg, ...) {
+-        va_list args;
+-        va_start(args, msg);
+-        char* formatted;
+-        if (vasprintf(&formatted, msg, args) >= 0) {
+-            LOG(ERROR) << formatted;
+-        }
+-        free(formatted);
+-        va_end(args);
+-    }
+-};
+-
+-template <typename Handler>
+-LibXmlErrorHandler(Handler&&) -> LibXmlErrorHandler<Handler>;
+-#endif  // RECOVERY
+-
+ // Returns a Parser that accepts scripts from APEX modules. It supports `service` and `on`.
+ Parser CreateApexConfigParser(ActionManager& action_manager, ServiceList& service_list) {
+     Parser parser;
+     auto subcontext = GetSubcontext();
+-#ifndef RECOVERY
++#if !defined(RECOVERY)
+     if (subcontext) {
+-        const auto apex_info_list_file = "/apex/apex-info-list.xml";
+-        auto error_handler = LibXmlErrorHandler([&](const auto& error_message) {
+-            LOG(ERROR) << "Failed to read " << apex_info_list_file << ":" << error_message;
+-        });
+-        const auto apex_info_list = com::android::apex::readApexInfoList(apex_info_list_file);
++        const auto apex_info_list = com::android::apex::readApexInfoList("/apex/apex-info-list.xml");
+         if (apex_info_list.has_value()) {
+             std::vector<std::string> subcontext_apexes;
+             for (const auto& info : apex_info_list->getApexInfo()) {
+diff --git a/init/lmkd_service.cpp b/init/lmkd_service.cpp
+deleted file mode 100644
+index c982925ad..000000000
+--- a/init/lmkd_service.cpp
++++ /dev/null
+@@ -1,131 +0,0 @@
+-/*
+- * Copyright (C) 2019 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include "lmkd_service.h"
+-
+-#include <errno.h>
+-
+-#include <android-base/logging.h>
+-#include <liblmkd_utils.h>
+-
+-#include "service_list.h"
+-
+-namespace android {
+-namespace init {
+-
+-enum LmkdRegistrationResult {
+-    LMKD_REG_SUCCESS,
+-    LMKD_CONN_FAILED,
+-    LMKD_REG_FAILED,
+-};
+-
+-static int lmkd_socket = -1;
+-
+-static LmkdRegistrationResult RegisterProcess(uid_t uid, pid_t pid, int oom_score_adjust) {
+-    // connect to lmkd if not already connected
+-    if (lmkd_socket < 0) {
+-        lmkd_socket = lmkd_connect();
+-        if (lmkd_socket < 0) {
+-            return LMKD_CONN_FAILED;
+-        }
+-    }
+-
+-    // register service with lmkd
+-    struct lmk_procprio params;
+-    params.pid = pid;
+-    params.uid = uid;
+-    params.oomadj = oom_score_adjust;
+-    params.ptype = PROC_TYPE_SERVICE;
+-    if (lmkd_register_proc(lmkd_socket, &params) != 0) {
+-        // data transfer failed, reset the connection
+-        close(lmkd_socket);
+-        lmkd_socket = -1;
+-        return LMKD_REG_FAILED;
+-    }
+-
+-    return LMKD_REG_SUCCESS;
+-}
+-
+-static bool UnregisterProcess(pid_t pid) {
+-    if (lmkd_socket < 0) {
+-        // no connection or it was lost, no need to unregister
+-        return false;
+-    }
+-
+-    // unregister service
+-    struct lmk_procremove params;
+-    params.pid = pid;
+-    if (lmkd_unregister_proc(lmkd_socket, &params) != 0) {
+-        // data transfer failed, reset the connection
+-        close(lmkd_socket);
+-        lmkd_socket = -1;
+-        return false;
+-    }
+-
+-    return true;
+-}
+-
+-static void RegisterServices(pid_t exclude_pid) {
+-    for (const auto& service : ServiceList::GetInstance()) {
+-        auto svc = service.get();
+-        if (svc->oom_score_adjust() != DEFAULT_OOM_SCORE_ADJUST) {
+-            // skip if process is excluded or not yet forked (pid==0)
+-            if (svc->pid() == exclude_pid || svc->pid() == 0) {
+-                continue;
+-            }
+-            if (RegisterProcess(svc->uid(), svc->pid(), svc->oom_score_adjust()) !=
+-                LMKD_REG_SUCCESS) {
+-                // a failure here resets the connection, will retry during next registration
+-                break;
+-            }
+-        }
+-    }
+-}
+-
+-void LmkdRegister(const std::string& name, uid_t uid, pid_t pid, int oom_score_adjust) {
+-    bool new_connection = lmkd_socket == -1;
+-    LmkdRegistrationResult result;
+-
+-    result = RegisterProcess(uid, pid, oom_score_adjust);
+-    if (result == LMKD_REG_FAILED) {
+-        // retry one time if connection to lmkd was lost
+-        result = RegisterProcess(uid, pid, oom_score_adjust);
+-        new_connection = result == LMKD_REG_SUCCESS;
+-    }
+-    switch (result) {
+-        case LMKD_REG_SUCCESS:
+-            // register existing services once new connection is established
+-            if (new_connection) {
+-                RegisterServices(pid);
+-            }
+-            break;
+-        case LMKD_CONN_FAILED:
+-            PLOG(ERROR) << "lmkd connection failed when " << name << " process got started";
+-            break;
+-        case LMKD_REG_FAILED:
+-            PLOG(ERROR) << "lmkd failed to register " << name << " process";
+-            break;
+-    }
+-}
+-
+-void LmkdUnregister(const std::string& name, pid_t pid) {
+-    if (!UnregisterProcess(pid)) {
+-        PLOG(ERROR) << "lmkd failed to unregister " << name << " process";
+-    }
+-}
+-
+-}  // namespace init
+-}  // namespace android
+diff --git a/init/lmkd_service.h b/init/lmkd_service.h
+index 5b51d528f..3bf3ff914 100644
+--- a/init/lmkd_service.h
++++ b/init/lmkd_service.h
+@@ -16,10 +16,6 @@
+ 
+ #pragma once
+ 
+-#include <sys/types.h>
+-
+-#include <string>
+-
+ namespace android {
+ namespace init {
+ 
+@@ -28,17 +24,5 @@ static const int MAX_OOM_SCORE_ADJUST = 1000;
+ // service with default score is unkillable
+ static const int DEFAULT_OOM_SCORE_ADJUST = MIN_OOM_SCORE_ADJUST;
+ 
+-#if defined(__ANDROID__)
+-
+-void LmkdRegister(const std::string& name, uid_t uid, pid_t pid, int oom_score_adjust);
+-void LmkdUnregister(const std::string& name, pid_t pid);
+-
+-#else  // defined(__ANDROID__)
+-
+-static inline void LmkdRegister(const std::string&, uid_t, pid_t, int) {}
+-static inline void LmkdUnregister(const std::string&, pid_t) {}
+-
+-#endif  // defined(__ANDROID__)
+-
+ }  // namespace init
+ }  // namespace android
+diff --git a/init/service.cpp b/init/service.cpp
+index e76128564..826586e71 100644
+--- a/init/service.cpp
++++ b/init/service.cpp
+@@ -237,10 +237,6 @@ void Service::KillProcessGroup(int signal) {
+ 
+         if (r == 0) process_cgroup_empty_ = true;
+     }
+-
+-    if (!IsMicrodroid() && oom_score_adjust_ != DEFAULT_OOM_SCORE_ADJUST) {
+-        LmkdUnregister(name_, pid_);
+-    }
+ }
+ 
+ void Service::SetProcessAttributesAndCaps(InterprocessFifo setsid_finished) {
+@@ -776,14 +772,6 @@ Result<void> Service::Start() {
+         }
+     }
+ 
+-    if (oom_score_adjust_ != DEFAULT_OOM_SCORE_ADJUST) {
+-        if (IsMicrodroid()) {
+-            LOG(ERROR) << "oom_score_adjust not supported in microdroid";
+-        } else {
+-            LmkdRegister(name_, uid(), pid_, oom_score_adjust_);
+-        }
+-    }
+-
+     if (Result<void> result = cgroups_activated.Write(kCgroupsActivated); !result.ok()) {
+         return Error() << "Sending cgroups activated notification failed: " << result.error();
+     }

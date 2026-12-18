@@ -1,0 +1,1779 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 16:27:27 +0300
+Subject: [PATCH] init: Remove OTA snapshot, snapuserd and GSI/DSU support
+
+Change-Id: If4dcfd0680ae633483a28f1164c860ce1961cb6d
+---
+ init/Android.bp                    |  36 --
+ init/apex_init_util.cpp            |   8 -
+ init/builtins.cpp                  |   7 +-
+ init/first_stage_init.cpp          |  57 +--
+ init/first_stage_mount.cpp         |   5 +-
+ init/first_stage_mount.h           |   3 -
+ init/first_stage_mount_android.cpp | 134 +------
+ init/first_stage_mount_android.h   |  13 -
+ init/fuzzer/Android.bp             |   1 -
+ init/init.cpp                      | 114 +-----
+ init/ota_utils.cpp                 |  34 --
+ init/ota_utils.h                   |  25 --
+ init/reboot.cpp                    |  75 +---
+ init/reboot_utils.cpp              |   1 -
+ init/selinux.cpp                   |  43 +--
+ init/snapuserd_transition.cpp      | 585 -----------------------------
+ init/snapuserd_transition.h        |  90 -----
+ 17 files changed, 10 insertions(+), 1221 deletions(-)
+ delete mode 100644 init/ota_utils.cpp
+ delete mode 100644 init/ota_utils.h
+ delete mode 100644 init/snapuserd_transition.cpp
+ delete mode 100644 init/snapuserd_transition.h
+
+diff --git a/init/Android.bp b/init/Android.bp
+index 215ba6a91..3139d41a5 100644
+--- a/init/Android.bp
++++ b/init/Android.bp
+@@ -76,7 +76,6 @@ init_device_sources = [
+     "modalias_handler.cpp",
+     "mount_handler.cpp",
+     "mount_namespace.cpp",
+-    "ota_utils.cpp",
+     "persistent_properties.cpp",
+     "persistent_properties.proto",
+     "property_service.cpp",
+@@ -87,7 +86,6 @@ init_device_sources = [
+     "selabel.cpp",
+     "selinux.cpp",
+     "sigchld_handler.cpp",
+-    "snapuserd_transition.cpp",
+     "switch_root.cpp",
+     "tradeinmode.cpp",
+     "thread_pool.cpp",
+@@ -184,16 +182,11 @@ libinit_cc_defaults {
+         "libavb",
+         "libavf_cc_flags",
+         "libbootloader_message",
+-        "liblz4",
+-        "libzstd",
+         "libmodprobe",
+         "libprocinfo",
+         "libprotobuf-cpp-lite",
+         "libpropertyinfoserializer",
+         "libpropertyinfoparser",
+-        "libsnapshot_cow",
+-        "libsnapshot_init",
+-        "update_metadata-protos",
+         "libgenfslabelsversion.ffi",
+     ],
+     shared_libs: [
+@@ -202,7 +195,6 @@ libinit_cc_defaults {
+         "libdl",
+         "libext4_utils",
+         "libfs_mgr",
+-        "libgsi",
+         "liblog",
+         "liblogwrap",
+         "liblp",
+@@ -215,7 +207,6 @@ libinit_cc_defaults {
+     ],
+     header_libs: [
+         "bionic_libc_platform_headers",
+-        "libupdate_engine_headers",
+     ],
+     bootstrap: true,
+     visibility: [":__subpackages__"],
+@@ -282,22 +273,13 @@ cc_library_static {
+     ],
+     exclude_srcs: [
+         "subcontext.cpp",
+-        "snapuserd_transition.cpp",
+-    ],
+-    header_libs: [
+-        "libgsi_headers",
+-        "libsnapshot_headers",
+     ],
+     static_libs: [
+         "libfs_mgr.microdroid",
+         "liblp",
+     ],
+-    exclude_static_libs: [
+-        "libsnapshot",
+-    ],
+     exclude_shared_libs: [
+         "libfs_mgr",
+-        "libgsi",
+         "liblp",
+     ],
+     recovery_available: false,
+@@ -381,12 +363,8 @@ cc_binary {
+     shared_libs: [
+         "libcrypto",
+     ],
+-    exclude_static_libs: [
+-        "libsnapshot",
+-    ],
+     exclude_shared_libs: [
+         "libfs_mgr",
+-        "libgsi",
+         "liblp",
+     ],
+     cflags: ["-DMICRODROID=1"],
+@@ -425,7 +403,6 @@ init_first_stage_cc_defaults {
+         "first_stage_init.cpp",
+         "first_stage_main.cpp",
+         "first_stage_mount.cpp",
+-        "ota_utils.cpp",
+         "reboot_utils.cpp",
+         "selabel.cpp",
+         "service_utils.cpp",
+@@ -458,9 +435,6 @@ init_first_stage_cc_defaults {
+         "libbootloader_message",
+     ],
+ 
+-    header_libs: [
+-        "libupdate_engine_headers",
+-    ],
+ 
+     static_executable: true,
+     ldflags: [
+@@ -539,17 +513,10 @@ cc_binary {
+     defaults: ["init_first_stage_defaults"],
+     srcs: [
+         "first_stage_mount_android.cpp",
+-        "snapuserd_transition.cpp",
+     ],
+     static_libs: [
+-        "libgsi",
+         "liblp",
+-        "liblz4",
+         "libprotobuf-cpp-lite",
+-        "libsnapshot_cow",
+-        "libsnapshot_init",
+-        "libzstd",
+-        "update_metadata-protos",
+     ],
+ }
+ 
+@@ -562,9 +529,6 @@ cc_binary {
+     srcs: [
+         "first_stage_mount_microdroid.cpp",
+     ],
+-    static_libs: [
+-        "libsnapshot",
+-    ],
+     cflags: [
+         "-DMICRODROID=1",
+         "-UWORLD_WRITABLE_KMSG",
+diff --git a/init/apex_init_util.cpp b/init/apex_init_util.cpp
+index 38bbf333b..e9fee7a25 100644
+--- a/init/apex_init_util.cpp
++++ b/init/apex_init_util.cpp
+@@ -26,7 +26,6 @@
+ #include <android-base/properties.h>
+ #include <android-base/result.h>
+ #include <android-base/strings.h>
+-#include <libgsi/libgsi.h>
+ 
+ #include "action_manager.h"
+ #include "init.h"
+@@ -166,13 +165,6 @@ bool CanMountApexBeforeData() {
+         return false;
+     }
+ 
+-    // Disable the feature for DSU/GSI device to avoid using /metadata/apex which is for
+-    // the original Android.
+-    // TODO(b/487508309)
+-    if (gsi::IsGsiRunning()) {
+-        return false;
+-    }
+-
+     // For the first boot after factory reset: since there's no data apexes, init can decide by
+     //     looking up "apexd.config.compressed_apex". If there's no compressed apexes, apexd should
+     //     be able to mount apexes before data.
+diff --git a/init/builtins.cpp b/init/builtins.cpp
+index 2e4a3b4dc..9b125212c 100644
+--- a/init/builtins.cpp
++++ b/init/builtins.cpp
+@@ -62,7 +62,6 @@
+ #include <fscrypt/fscrypt.h>
+ #include <libdm/dm.h>
+ #include <libdm/loop_control.h>
+-#include <libgsi/libgsi.h>
+ #include <logwrap/logwrap.h>
+ #include <private/android_filesystem_config.h>
+ #include <selinux/android.h>
+@@ -584,9 +583,6 @@ static Result<void> queue_fs_event(int code) {
+         return {};
+     } else if (code == FS_MGR_MNTALL_DEV_NEEDS_RECOVERY) {
+         /* Setup a wipe via recovery, and reboot into recovery */
+-        if (android::gsi::IsGsiRunning()) {
+-            return Error() << "cannot wipe within GSI";
+-        }
+         PLOG(ERROR) << "fs_mgr_mount_all suggested recovery, so wiping data via recovery.";
+         const std::vector<std::string> options = {"--wipe_data", "--reason=fs_mgr_mount_all" };
+         return reboot_into_recovery(options);
+@@ -1152,8 +1148,7 @@ static Result<void> ExecVdcRebootOnFailure(const std::string& vdc_arg) {
+     auto reboot_reason = vdc_arg + "_failed";
+ 
+     auto reboot = [reboot_reason](const std::string& message) {
+-        // TODO (b/122850122): support this in gsi
+-        if (IsFbeEnabled() && !android::gsi::IsGsiRunning()) {
++        if (IsFbeEnabled()) {
+             std::string wipe_option = "--prompt_and_wipe_data";
+             // TODO (b/456474148) Change this code to run as a vendor specific extension in
+             // recovery, flag will change to --wipe_data_with_tpm_check
+diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
+index 8b9469906..773f25e0c 100644
+--- a/init/first_stage_init.cpp
++++ b/init/first_stage_init.cpp
+@@ -46,11 +46,9 @@
+ #include "debug_ramdisk.h"
+ #include "first_stage_console.h"
+ #include "first_stage_mount.h"
+-#include "ota_utils.h"
+ #include "reboot_utils.h"
+ #include "second_stage_resources.h"
+ #ifndef MICRODROID
+-#include "snapuserd_transition.h"
+ #endif
+ #include "switch_root.h"
+ #include "util.h"
+@@ -100,14 +98,6 @@ void FreeRamdisk(DIR* dir, dev_t dev) {
+                     }
+                 }
+             }
+-        } else if (de->d_type == DT_REG) {
+-#ifndef MICRODROID
+-            // Do not free snapuserd if we will need the ramdisk copy during the
+-            // selinux transition.
+-            if (de->d_name == "snapuserd"s && IsFirstStageSnapuserdRunning()) {
+-                continue;
+-            }
+-#endif
+         }
+         unlinkat(dfd, de->d_name, is_dir ? AT_REMOVEDIR : 0);
+     }
+@@ -118,50 +108,6 @@ bool ForceNormalBoot(const std::string& cmdline, const std::string& bootconfig)
+            cmdline.find("androidboot.force_normal_boot=1") != std::string::npos;
+ }
+ 
+-static void Copy(const char* src, const char* dst) {
+-    if (link(src, dst) == 0) {
+-        LOG(INFO) << "hard linking " << src << " to " << dst << " succeeded";
+-        return;
+-    }
+-    PLOG(FATAL) << "hard linking " << src << " to " << dst << " failed";
+-}
+-
+-// Move snapuserd before switching root, so that it is available at the same path
+-// after switching root.
+-void PrepareSwitchRoot() {
+-    static constexpr const auto& snapuserd = "/system/bin/snapuserd";
+-    static constexpr const auto& snapuserd_ramdisk = "/system/bin/snapuserd_ramdisk";
+-    static constexpr const auto& dst = "/first_stage_ramdisk/system/bin/snapuserd";
+-
+-    if (access(dst, X_OK) == 0) {
+-        if (access(snapuserd_ramdisk, X_OK) != 0) {
+-            LOG(INFO) << dst << " already exists and it can be executed";
+-            return;
+-        }
+-        LOG(INFO) << "Removing vendor ramdisk copy of snapuserd at " << dst;
+-        unlink(dst);
+-    }
+-    auto dst_dir = android::base::Dirname(dst);
+-    std::error_code ec;
+-    if (access(dst_dir.c_str(), F_OK) != 0) {
+-        if (!fs::create_directories(dst_dir, ec)) {
+-            LOG(FATAL) << "Cannot create " << dst_dir << ": " << ec.message();
+-        }
+-    }
+-
+-    // prefer the generic ramdisk copy of snapuserd, because that's on system side of treble
+-    // boundary, and therefore is more likely to be updated along with the Android platform.
+-    // The vendor ramdisk copy might be under vendor freeze, or vendor might choose not to update
+-    // it.
+-    if (access(snapuserd_ramdisk, F_OK) == 0) {
+-        LOG(INFO) << "Using generic ramdisk copy of snapuserd " << snapuserd_ramdisk;
+-        Copy(snapuserd_ramdisk, dst);
+-    } else if (access(snapuserd, F_OK) == 0) {
+-        LOG(INFO) << "Using vendor ramdisk copy of snapuserd " << snapuserd;
+-        Copy(snapuserd, dst);
+-    }
+-}
+-
+ std::string GetPageSizeSuffix() {
+     static const size_t page_size = sysconf(_SC_PAGE_SIZE);
+     if (page_size <= 4096) {
+@@ -523,7 +469,6 @@ int FirstStageMain(int argc, char** argv) {
+ 
+     if (ForceNormalBoot(cmdline, bootconfig)) {
+         mkdir("/first_stage_ramdisk", 0755);
+-        PrepareSwitchRoot();
+         // SwitchRoot() must be called with a mount point as the target, so we bind mount the
+         // target directory to itself here.
+         if (mount("/first_stage_ramdisk", "/first_stage_ramdisk", nullptr, MS_BIND, nullptr) != 0) {
+@@ -544,7 +489,7 @@ int FirstStageMain(int argc, char** argv) {
+ 
+         if (!created_devices && !fsm->DoCreateDevices()) {
+             LOG(FATAL) << "Failed to create devices required for first stage mount";
+-        } else if (REBOOT_BOOTLOADER_ON_PANIC && !AttemptingToBootNewSlot()) {
++        } else if (REBOOT_BOOTLOADER_ON_PANIC) {
+             InstallRebootSignalHandlers();
+         }
+ 
+diff --git a/init/first_stage_mount.cpp b/init/first_stage_mount.cpp
+index 8134a1e1e..87bf6271a 100644
+--- a/init/first_stage_mount.cpp
++++ b/init/first_stage_mount.cpp
+@@ -281,7 +281,6 @@ void FirstStageMount::PreloadAvbKeys() {
+ // this case, we mount system first then pivot to it.  From that point on,
+ // we are effectively identical to a system-as-root device.
+ bool FirstStageMount::TrySwitchSystemAsRoot() {
+-    UseDsuIfPresent();
+     // Preloading all AVB keys from the ramdisk before switching root to /system.
+     PreloadAvbKeys();
+ 
+@@ -291,13 +290,11 @@ bool FirstStageMount::TrySwitchSystemAsRoot() {
+ 
+     if (system_partition == fstab_.end()) return true;
+ 
+-    SaveRamdiskPathToSnapuserd();
+-
+     if (!MountPartition(system_partition, false /* erase_same_mounts */)) {
+         PLOG(ERROR) << "Failed to mount /system";
+         return false;
+     }
+-    if (!AllowVerityCheckAtMostOnce() && fs_mgr_verity_is_check_at_most_once(*system_partition)) {
++    if (fs_mgr_verity_is_check_at_most_once(*system_partition)) {
+         LOG(ERROR) << "check_at_most_once forbidden on external media";
+         return false;
+     }
+diff --git a/init/first_stage_mount.h b/init/first_stage_mount.h
+index 495bbdec7..56f825874 100644
+--- a/init/first_stage_mount.h
++++ b/init/first_stage_mount.h
+@@ -46,9 +46,6 @@ class FirstStageMount {
+ 
+   protected:
+     virtual void MountOverlays() {}
+-    virtual void UseDsuIfPresent() {}
+-    virtual void SaveRamdiskPathToSnapuserd() {}
+-    virtual bool AllowVerityCheckAtMostOnce() { return false; }
+     virtual void GetExtraBlockDevices(std::set<std::string>*) {}
+ 
+     bool InitDevices();
+diff --git a/init/first_stage_mount_android.cpp b/init/first_stage_mount_android.cpp
+index 09222de69..dc5158fab 100644
+--- a/init/first_stage_mount_android.cpp
++++ b/init/first_stage_mount_android.cpp
+@@ -20,15 +20,11 @@
+ #include <com_android_apex_flags.h>
+ #include <fs_mgr.h>
+ #include <fs_mgr_overlayfs.h>
+-#include <libfiemap/image_manager.h>
+-#include <libgsi/libgsi.h>
+-#include "snapuserd_transition.h"
+ #include "util.h"
+ 
+ namespace android {
+ namespace init {
+ 
+-using android::fiemap::IImageManager;
+ using android::fs_mgr::AvbHandle;
+ using android::fs_mgr::AvbUniquePtr;
+ using android::fs_mgr::Fstab;
+@@ -95,18 +91,11 @@ bool FirstStageMountAndroid::DoCreateDevices() {
+         return false;
+     }
+ 
+-    // Mount /metadata before creating logical partitions, since we need to
+-    // know whether a snapshot merge is in progress.
+     auto metadata_partition = std::find_if(fstab_.begin(), fstab_.end(), [](const auto& entry) {
+         return entry.mount_point == "/metadata";
+     });
+     if (metadata_partition != fstab_.end()) {
+-        if (MountPartition(metadata_partition, true /* erase_same_mounts */)) {
+-            // Copies DSU AVB keys from the ramdisk to /metadata.
+-            // Must be done before the following TrySwitchSystemAsRoot().
+-            // Otherwise, ramdisk will be inaccessible after switching root.
+-            CopyDsuAvbKeys();
+-        }
++        MountPartition(metadata_partition, true /* erase_same_mounts */);
+     }
+ 
+     if (!CreateLogicalPartitions()) return false;
+@@ -153,24 +142,6 @@ bool FirstStageMountAndroid::CreateLogicalPartitions() {
+         return false;
+     }
+ 
+-    if (!IsMicrodroid() && SnapshotManager::IsSnapshotManagerNeeded()) {
+-        auto init_devices = [this](const std::string& device) -> bool {
+-            if (android::base::StartsWith(device, "/dev/block/dm-")) {
+-                return block_dev_init_.InitDmDevice(device);
+-            }
+-            return block_dev_init_.InitDevices({device});
+-        };
+-
+-        SnapshotManager::MapTempOtaMetadataPartitionIfNeeded(init_devices);
+-        auto sm = SnapshotManager::NewForFirstStageMount();
+-        if (!sm) {
+-            return false;
+-        }
+-        if (sm->NeedSnapshotsInFirstStageMount()) {
+-            return CreateSnapshotPartitions(sm.get());
+-        }
+-    }
+-
+     auto metadata = android::fs_mgr::ReadCurrentMetadata(super_path_);
+     if (!metadata) {
+         LOG(ERROR) << "Could not read logical partition metadata from " << super_path_;
+@@ -182,82 +153,6 @@ bool FirstStageMountAndroid::CreateLogicalPartitions() {
+     return android::fs_mgr::CreateLogicalPartitions(*metadata.get(), super_path_);
+ }
+ 
+-bool FirstStageMountAndroid::CreateSnapshotPartitions(SnapshotManager* sm) {
+-    // When COW images are present for snapshots, they are stored on
+-    // the data partition.
+-    if (!InitRequiredDevices({"userdata"})) {
+-        return false;
+-    }
+-
+-    use_snapuserd_ = sm->IsSnapuserdRequired();
+-    if (use_snapuserd_) {
+-        bool use_ublk = sm->UpdateUsesUblk();
+-        LOG(INFO) << "using snapuserd in " << (use_ublk ? "UBLK" : "dm-user") << " mode";
+-        LaunchFirstStageSnapuserd(use_ublk);
+-    }
+-
+-    sm->SetUeventRegenCallback([this](const std::string& device) -> bool {
+-        if (android::base::StartsWith(device, "/dev/block/dm-")) {
+-            return block_dev_init_.InitDmDevice(device);
+-        }
+-        if (android::base::StartsWith(device, "/dev/dm-user/")) {
+-            return block_dev_init_.InitDmUser(android::base::Basename(device));
+-        }
+-        if (android::base::StartsWith(device, "/dev/block/ublkb")) {
+-            return block_dev_init_.InitDmDevice(device);
+-        }
+-        if (android::base::StartsWith(device, "/dev/ublk")) {
+-            return block_dev_init_.InitUblkMiscDevices(android::base::Basename(device));
+-        }
+-        return block_dev_init_.InitDevices({device});
+-    });
+-    if (!sm->CreateLogicalAndSnapshotPartitions(super_path_)) {
+-        return false;
+-    }
+-
+-    if (use_snapuserd_) {
+-        CleanupSnapuserdSocket();
+-    }
+-    return true;
+-}
+-
+-void FirstStageMountAndroid::UseDsuIfPresent() {
+-    std::string error;
+-
+-    if (!android::gsi::CanBootIntoGsi(&error)) {
+-        LOG(INFO) << "DSU " << error << ", proceeding with normal boot";
+-        return;
+-    }
+-
+-    auto init_devices = [this](std::set<std::string> devices) -> bool {
+-        if (devices.count("userdata") == 0 || devices.size() > 1) {
+-            dsu_not_on_userdata_ = true;
+-        }
+-        return InitRequiredDevices(std::move(devices));
+-    };
+-    std::string active_dsu;
+-    if (!gsi::GetActiveDsu(&active_dsu)) {
+-        LOG(ERROR) << "Failed to GetActiveDsu";
+-        return;
+-    }
+-    LOG(INFO) << "DSU slot: " << active_dsu;
+-    auto images = IImageManager::Open("dsu/" + active_dsu, 0ms);
+-    if (!images || !images->MapAllImages(init_devices)) {
+-        LOG(ERROR) << "DSU partition layout could not be instantiated";
+-        return;
+-    }
+-
+-    if (!android::gsi::MarkSystemAsGsi()) {
+-        PLOG(ERROR) << "DSU indicator file could not be written";
+-        return;
+-    }
+-
+-    // Publish the logical partition names for TransformFstabForDsu() and ReadFstabFromFile().
+-    const auto dsu_partitions = images->GetAllBackingImages();
+-    WriteFile(gsi::kGsiLpNamesFile, android::base::Join(dsu_partitions, ","));
+-    TransformFstabForDsu(&fstab_, active_dsu, dsu_partitions);
+-}
+-
+ void FirstStageMountAndroid::MountOverlays() {
+     for (const auto& entry : fstab_) {
+         if (entry.fs_type == "overlay") {
+@@ -293,33 +188,6 @@ void FirstStageMountAndroid::MountOverlays() {
+     fs_mgr_overlayfs_mount_all(&fstab_);
+ }
+ 
+-void FirstStageMountAndroid::SaveRamdiskPathToSnapuserd() {
+-    if (use_snapuserd_) {
+-        android::init::SaveRamdiskPathToSnapuserd();
+-    }
+-}
+-
+-// Preserves /avb/*.avbpubkey to /metadata/gsi/dsu/avb/, so they can be used for
+-// key revocation check by DSU installation service.  Note that failing to
+-// copy files to /metadata is NOT fatal, because it is auxiliary to perform
+-// public key matching before booting into DSU images on next boot. The actual
+-// public key matching will still be done on next boot to DSU.
+-void FirstStageMountAndroid::CopyDsuAvbKeys() {
+-    std::error_code ec;
+-    // Removing existing keys in gsi::kDsuAvbKeyDir as they might be stale.
+-    std::filesystem::remove_all(gsi::kDsuAvbKeyDir, ec);
+-    if (ec) {
+-        LOG(ERROR) << "Failed to remove directory " << gsi::kDsuAvbKeyDir << ": " << ec.message();
+-    }
+-    // Copy keys from the ramdisk /avb/* to gsi::kDsuAvbKeyDir.
+-    static constexpr char kRamdiskAvbKeyDir[] = "/avb";
+-    std::filesystem::copy(kRamdiskAvbKeyDir, gsi::kDsuAvbKeyDir, ec);
+-    if (ec) {
+-        LOG(ERROR) << "Failed to copy " << kRamdiskAvbKeyDir << " into " << gsi::kDsuAvbKeyDir
+-                   << ": " << ec.message();
+-    }
+-}
+-
+ void SetInitAvbVersionInRecovery() {
+     if (!IsRecoveryMode()) {
+         LOG(INFO) << "Skipped setting INIT_AVB_VERSION (not in recovery mode)";
+diff --git a/init/first_stage_mount_android.h b/init/first_stage_mount_android.h
+index 13635bd67..480c2d224 100644
+--- a/init/first_stage_mount_android.h
++++ b/init/first_stage_mount_android.h
+@@ -18,14 +18,11 @@
+ 
+ #include "first_stage_mount.h"
+ 
+-#include <libsnapshot/snapshot.h>
+ 
+ namespace android {
+ namespace init {
+ 
+ class FirstStageMountAndroid final : public FirstStageMount {
+-    using SnapshotManager = android::snapshot::SnapshotManager;
+-
+   public:
+     FirstStageMountAndroid(Fstab fstab, bool data_on_userdata);
+ 
+@@ -33,22 +30,12 @@ class FirstStageMountAndroid final : public FirstStageMount {
+ 
+   protected:
+     void MountOverlays() override;
+-    void UseDsuIfPresent() override;
+-    void SaveRamdiskPathToSnapuserd() override;
+-    bool AllowVerityCheckAtMostOnce() override { return dsu_not_on_userdata_; }
+     void GetExtraBlockDevices(std::set<std::string>* devices) override;
+ 
+   private:
+     bool CreateLogicalPartitions();
+-    bool CreateSnapshotPartitions(SnapshotManager* sm);
+     bool InitDmLinearBackingDevices(const android::fs_mgr::LpMetadata& metadata);
+ 
+-    // Copies /avb/*.avbpubkey used for DSU from the ramdisk to /metadata for key
+-    // revocation check by DSU installation service.
+-    void CopyDsuAvbKeys();
+-
+-    bool dsu_not_on_userdata_ = false;
+-    bool use_snapuserd_ = false;
+     bool data_on_userdata_ = false;
+ };
+ 
+diff --git a/init/fuzzer/Android.bp b/init/fuzzer/Android.bp
+index 355c8d8ba..05e294237 100644
+--- a/init/fuzzer/Android.bp
++++ b/init/fuzzer/Android.bp
+@@ -20,7 +20,6 @@ package {
+ cc_defaults {
+     name: "libinit_fuzzer_defaults",
+     static_libs: [
+-        "liblmkd_utils",
+         "libmodprobe",
+         "libprotobuf-cpp-lite",
+         "libpropertyinfoparser",
+diff --git a/init/init.cpp b/init/init.cpp
+index dc40041b3..0d994b917 100644
+--- a/init/init.cpp
++++ b/init/init.cpp
+@@ -56,8 +56,6 @@
+ #include <fs_mgr_vendor_overlay.h>
+ #include <libavb/libavb.h>
+ #include <libdm/loop_control.h>
+-#include <libgsi/libgsi.h>
+-#include <libsnapshot/snapshot.h>
+ #include <logwrap/logwrap.h>
+ #include <processgroup/processgroup.h>
+ #include <processgroup/setup.h>
+@@ -77,7 +75,6 @@
+ #include "lmkd_service.h"
+ #include "mount_handler.h"
+ #include "mount_namespace.h"
+-#include "ota_utils.h"
+ #include "property_service.h"
+ #include "proto_utils.h"
+ #include "reboot.h"
+@@ -90,7 +87,6 @@
+ #include "service_list.h"
+ #include "service_parser.h"
+ #include "sigchld_handler.h"
+-#include "snapuserd_transition.h"
+ #include "subcontext.h"
+ #include "system/core/init/property_service.pb.h"
+ #include "tradeinmode.h"
+@@ -117,7 +113,6 @@ using android::base::unique_fd;
+ using android::base::WaitForProperty;
+ using android::base::WriteStringToFile;
+ using android::fs_mgr::AvbHandle;
+-using android::snapshot::SnapshotManager;
+ 
+ namespace android {
+ namespace init {
+@@ -909,100 +904,11 @@ void SendLoadPersistentPropertiesMessage() {
+     }
+ }
+ 
+-static Result<void> ConnectEarlyStageSnapuserdAction(const BuiltinArguments& args) {
+-    auto pid = GetSnapuserdFirstStagePid();
+-    if (!pid) {
+-        return {};
+-    }
+-
+-    // Socket handoff is supported.
+-    auto svc = ServiceList::GetInstance().FindService("snapuserd");
+-    if (!svc) {
+-        LOG(FATAL) << "Failed to find snapuserd service entry";
+-    }
+-
+-    svc->SetShutdownCritical();
+-    svc->SetStartedInFirstStage(*pid);
+-
+-    svc = ServiceList::GetInstance().FindService("snapuserd_proxy");
+-    if (!svc) {
+-        LOG(FATAL) << "Failed find snapuserd_proxy service entry, merge will never initiate";
+-    }
+-    if (!svc->MarkSocketPersistent("snapuserd")) {
+-        LOG(FATAL) << "Could not find snapuserd socket in snapuserd_proxy service entry";
+-    }
+-    if (auto result = svc->Start(); !result.ok()) {
+-        LOG(FATAL) << "Could not start snapuserd_proxy: " << result.error();
+-    }
+-    return {};
+-}
+-
+ static Result<void> CheckTradeInModeStatus([[maybe_unused]] const BuiltinArguments& args) {
+     RequestTradeInModeWipeIfNeeded();
+     return {};
+ }
+ 
+-static void GetAndCopyRollbackLogs() {
+-    LOG(INFO) << "Rollback indicator detected, checking pstore for rollback logs";
+-    // These logs help diagnose the reason for the rollback,
+-    // especially when /data might be wiped.
+-    const std::vector<std::string> pstore_paths = {
+-            "/sys/fs/pstore/console-ramoops",
+-            "/sys/fs/pstore/console-ramoops-0",
+-            "/sys/fs/pstore/pmsg-ramoops-0",
+-    };
+-
+-    std::string pstore_content;
+-    for (const auto& pstore_path : pstore_paths) {
+-        if (access(pstore_path.c_str(), R_OK) == 0) {
+-            std::string file_content;
+-            if (android::base::ReadFileToString(pstore_path, &file_content)) {
+-                pstore_content += "\n\n--- " + pstore_path + " ---\n" + file_content;
+-            } else {
+-                PLOG(WARNING) << "Failed to read pstore log: " << pstore_path;
+-            }
+-        }
+-    }
+-    if (pstore_content.empty()) {
+-        LOG(ERROR) << "rollback detected but pstore is empty";
+-        return;
+-    }
+-
+-#ifdef __ANDROID__
+-    if (!WaitForProperty("sys.boot_completed", "1")) {
+-        LOG(ERROR) << "WaitForProperty failed";
+-        return;
+-    }
+-    const std::string rollback_log_path = "/data/misc/update_engine_log/rollback_logs.txt";
+-    // these logs should be retained from as early as possible in the boot process. Unfortunately it
+-    // doesn't look like pstore can be read at the beginning of secondstage, so we'll either have to
+-    // shift the mounting of sys/fs to earlier, or find the earliest point we can read pstore
+-    // Append to the log file. Permissions 0644, owner root,
+-    // group root.
+-    if (!android::base::WriteStringToFile(pstore_content, rollback_log_path, 0644, 0, 0, true)) {
+-        PLOG(ERROR) << "Failed to write rollback logs to " << rollback_log_path;
+-    } else {
+-        LOG(INFO) << "Copied rollback logs to " << rollback_log_path;
+-    }
+-#endif
+-}
+-
+-// This function forks a subprocess to copy rollback logs. A subprocess is required to avoid
+-// blocking init on WaitForProperty("sys.boot_completed", "1").
+-static Result<void> SetCopyRollbackLogsAction(const BuiltinArguments& args) {
+-    if (access(android::snapshot::SnapshotManager::GetGlobalRollbackIndicatorPath().c_str(),
+-               F_OK) != 0) {
+-        return {};
+-    }
+-    pid_t c_pid = fork();
+-
+-    if (c_pid == 0) {
+-        GetAndCopyRollbackLogs();
+-        _exit(EXIT_SUCCESS);
+-    }
+-    return {};
+-}
+-
+ static void SecondStageBootMonitor(int timeout_sec) {
+     auto cur_time = boot_clock::now().time_since_epoch();
+     int cur_sec = std::chrono::duration_cast<std::chrono::seconds>(cur_time).count();
+@@ -1035,7 +941,7 @@ static void StartSecondStageBootMonitor(int timeout_sec) {
+ }
+ 
+ int SecondStageMain(int argc, char** argv) {
+-    if (REBOOT_BOOTLOADER_ON_PANIC && !AttemptingToBootNewSlot()) {
++    if (REBOOT_BOOTLOADER_ON_PANIC) {
+         InstallRebootSignalHandlers();
+     }
+ 
+@@ -1182,22 +1088,6 @@ int SecondStageMain(int argc, char** argv) {
+     // Nexus 9 boot time, so it's disabled by default.
+     if (false) DumpState();
+ 
+-    // Make the GSI status available before scripts start running.
+-    auto is_running = android::gsi::IsGsiRunning() ? "1" : "0";
+-    SetProperty(gsi::kGsiBootedProp, is_running);
+-    auto is_installed = android::gsi::IsGsiInstalled() ? "1" : "0";
+-    SetProperty(gsi::kGsiInstalledProp, is_installed);
+-    if (android::gsi::IsGsiRunning()) {
+-        std::string dsu_slot;
+-        if (android::gsi::GetActiveDsu(&dsu_slot)) {
+-            SetProperty(gsi::kDsuSlotProp, dsu_slot);
+-        }
+-        // Disable mount-apex-before-data for DSU/GSI device to avoid using /metadata/apex
+-        // which is for the original Android.
+-        // TODO(b/487508309)
+-        SetProperty(kApexdUseFiemapProp, "false");
+-    }
+-
+     // This needs to happen before kptr_restrict is raised, as we are trying to
+     // open /proc/kallsyms while still being allowed to see the full addresses
+     // (since init holds CAP_SYSLOG, and Linux boots with kptr_restrict=0). The
+@@ -1208,7 +1098,6 @@ int SecondStageMain(int argc, char** argv) {
+ 
+     am.QueueBuiltinAction(SetupCgroupsAction, "SetupCgroups");
+     am.QueueEventTrigger("early-init");
+-    am.QueueBuiltinAction(ConnectEarlyStageSnapuserdAction, "ConnectEarlyStageSnapuserd");
+ 
+     // Queue an action that waits for coldboot done so we know ueventd has set up all of /dev...
+     am.QueueBuiltinAction(wait_for_coldboot_done_action, "wait_for_coldboot_done");
+@@ -1232,7 +1121,6 @@ int SecondStageMain(int argc, char** argv) {
+     am.QueueEventTrigger("init");
+ 
+     // Copy logs captures from pstore. Flush the logs when boot completes
+-    am.QueueBuiltinAction(SetCopyRollbackLogsAction, "CopyRollbackLogs");
+ 
+     if (wait_for_udc) {
+         std::unique_lock<std::mutex> udc_lock(udc_controller_lock);
+diff --git a/init/ota_utils.cpp b/init/ota_utils.cpp
+deleted file mode 100644
+index cefbf448c..000000000
+--- a/init/ota_utils.cpp
++++ /dev/null
+@@ -1,34 +0,0 @@
+-/*
+- * Copyright (C) 2025 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include "ota_utils.h"
+-
+-#include <android-base/file.h>
+-#include <android-base/logging.h>
+-
+-namespace android {
+-namespace init {
+-
+-bool AttemptingToBootNewSlot() {
+-    std::string content;
+-    if (!android::base::ReadFileToString("/metadata/ota/state", &content)) {
+-        return false;
+-    }
+-    return content == "Unverified";
+-}
+-
+-}  // namespace init
+-}  // namespace android
+diff --git a/init/ota_utils.h b/init/ota_utils.h
+deleted file mode 100644
+index e6d9d45f0..000000000
+--- a/init/ota_utils.h
++++ /dev/null
+@@ -1,25 +0,0 @@
+-/*
+- * Copyright (C) 2025 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#pragma once
+-
+-namespace android {
+-namespace init {
+-
+-bool AttemptingToBootNewSlot();
+-
+-}  // namespace init
+-}  // namespace android
+diff --git a/init/reboot.cpp b/init/reboot.cpp
+index a1eecbf66..61f57a691 100644
+--- a/init/reboot.cpp
++++ b/init/reboot.cpp
+@@ -56,7 +56,6 @@
+ #include <cutils/android_reboot.h>
+ #include <cutils/klog.h>
+ #include <fs_mgr.h>
+-#include <libsnapshot/snapshot.h>
+ #include <logwrap/logwrap.h>
+ #include <private/android_filesystem_config.h>
+ #include <procinfo/process.h>
+@@ -347,7 +346,7 @@ static void KillAllProcesses(bool force) {
+     WriteStringToFile(force ? "i" : "e", PROC_SYSRQ);
+ }
+ 
+-static UmountStat UmountPartitions(std::chrono::milliseconds timeout, bool ota_update_in_progress) {
++static UmountStat UmountPartitions(std::chrono::milliseconds timeout) {
+     const bool immediate = timeout == 0ms;
+ 
+     // Terminate the services before unmounting partitions.
+@@ -369,10 +368,7 @@ static UmountStat UmountPartitions(std::chrono::milliseconds timeout, bool ota_u
+     // Note that, each service by default is a process group leader, and we send a signal to the
+     // process group when killing the service. So, if some children created their own process group,
+     // they don't get killed. Below is to kill even such ones.
+-    //
+-    // However, if OTA update is in progress we NEVER send SIGKILL because snapuserd will be serving
+-    // I/Os and therefore killing it will ruin the update. snapuserd ignores SIGTERM.
+-    KillAllProcesses(immediate && !ota_update_in_progress);
++    KillAllProcesses(immediate);
+ 
+     ReapAnyOutstandingChildren();
+ 
+@@ -485,24 +481,6 @@ static void StartRebootMonitorThread(unsigned int cmd, const Timer& shutdown_tim
+     reboot_monitor_thread.detach();
+ }
+ 
+-static bool UmountDynamicPartitions(const std::vector<std::string>& dynamic_partitions) {
+-    bool ret = true;
+-    for (auto device : dynamic_partitions) {
+-        // Cannot unmount /system
+-        if (device == "/system") {
+-            continue;
+-        }
+-        int r = umount2(device.c_str(), MNT_FORCE);
+-        if (r == 0) {
+-            LOG(INFO) << "Umounted success: " << device;
+-        } else {
+-            PLOG(WARNING) << "Cannot umount: " << device;
+-            ret = false;
+-        }
+-    }
+-    return ret;
+-}
+-
+ /* Try umounting all emulated file systems R/W block device cfile systems.
+  * This will just try umount and give it up if it fails.
+  * For fs like ext4, this is ok as file system will be marked as unclean shutdown
+@@ -514,55 +492,14 @@ static bool UmountDynamicPartitions(const std::vector<std::string>& dynamic_part
+  */
+ static UmountStat TryUmount(unsigned int cmd, std::chrono::milliseconds timeout) {
+     Timer t;
+-    std::vector<MountEntry> block_devices;
+-    std::vector<MountEntry> emulated_devices;
+-    std::vector<std::string> dynamic_partitions;
+-
+-    bool ota_update_in_progress = false;
+-    if (!IsMicrodroid()) {
+-        auto sm = snapshot::SnapshotManager::New();
+-        if (sm->IsUserspaceSnapshotUpdateInProgress(dynamic_partitions)) {
+-            LOG(INFO) << "OTA update in progress. Pause snapshot merge";
+-            if (!sm->PauseSnapshotMerge()) {
+-                LOG(ERROR) << "Snapshot-merge pause failed";
+-            }
+-            ota_update_in_progress = true;
+-        }
+-    }
+-    UmountStat stat = UmountPartitions(timeout - t.duration(), ota_update_in_progress);
++    UmountStat stat = UmountPartitions(timeout - t.duration());
+     if (stat != UMOUNT_STAT_SUCCESS) {
+         // Do not delete: Critical log for reboot_fs_integrity_test.
+         KLOG_INFO(LOG_TAG, "umount timeout, last resort, kill all and try");
+         if (DUMP_ON_UMOUNT_FAILURE) DumpUmountDebuggingInfo();
+-        // Since umount timedout, we will try to kill all processes
+-        // and do one more attempt to umount the partitions.
+-        //
+-        // However, if OTA update is in progress, we don't want
+-        // to kill the snapuserd daemon as the daemon will
+-        // be serving I/O requests. Killing the daemon will
+-        // end up with I/O failures. If the update is in progress,
+-        // we will just return the umount failure status immediately.
+-        // This is ok, given the fact that killing the processes
+-        // and doing an umount is just a last effort. We are
+-        // still not doing fsck when all processes are killed.
+-        //
+-        if (ota_update_in_progress) {
+-            bool umount_dynamic_partitions = UmountDynamicPartitions(dynamic_partitions);
+-            LOG(INFO) << "Sending SIGTERM to all process";
+-            // Send SIGTERM to all processes except init
+-            KillAllProcesses(/* force */ false);
+-            // Wait for processes to terminate
+-            std::this_thread::sleep_for(1s);
+-            // Try one more attempt to umount other partitions which failed
+-            // earlier
+-            if (!umount_dynamic_partitions) {
+-                UmountDynamicPartitions(dynamic_partitions);
+-            }
+-            return stat;
+-        }
+         KillAllProcesses(/* force */ true);
+         // even if it succeeds, still it is timeout and do not run fsck with all processes killed
+-        UmountStat st = UmountPartitions(0ms, ota_update_in_progress);
++        UmountStat st = UmountPartitions(0ms);
+         if ((st != UMOUNT_STAT_SUCCESS) && DUMP_ON_UMOUNT_FAILURE) DumpUmountDebuggingInfo();
+     }
+ 
+@@ -696,10 +633,6 @@ static std::vector<android::procinfo::ProcessInfo> GetAllUntrackedProcesses() {
+         if (init_or_kthread) {
+             continue;
+         }
+-        // This is mainly to filter out snapuserd which is used for OTA. We shouldn't kill it during
+-        // reboot until the very end as it may be having I/Os. This condition in theory capture more
+-        // processes than just snapuserd, and it's fine; we don't have to kill them early. They will
+-        // eventually be killed via sysrq.
+         bool init_subprocess = (info.ppid == 1) && (info.pgrp == init_pgid) && (info.uid == 0);
+         if (init_subprocess) {
+             continue;
+diff --git a/init/reboot_utils.cpp b/init/reboot_utils.cpp
+index 5c402fec1..63e920161 100644
+--- a/init/reboot_utils.cpp
++++ b/init/reboot_utils.cpp
+@@ -31,7 +31,6 @@
+ #include <unwindstack/AndroidUnwinder.h>
+ 
+ #include "capabilities.h"
+-#include "ota_utils.h"
+ #include "reboot_utils.h"
+ #include "util.h"
+ 
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+index 4baf9a4fe..f680cfd70 100644
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -73,17 +73,13 @@
+ #include <fs_mgr.h>
+ #include <fs_mgr_overlayfs.h>
+ #include <genfslabelsversion.h>
+-#include <libgsi/libgsi.h>
+-#include <libsnapshot/snapshot.h>
+ #include <selinux/android.h>
+ 
+ #include "block_dev_initializer.h"
+ #include "debug_ramdisk.h"
+ #include "reboot_utils.h"
+ #include "second_stage_resources.h"
+-#include "snapuserd_transition.h"
+ #include "util.h"
+-#include "ota_utils.h"
+ 
+ using namespace std::string_literals;
+ 
+@@ -91,7 +87,6 @@ using android::base::ParseInt;
+ using android::base::Timer;
+ using android::base::unique_fd;
+ using android::fs_mgr::AvbHandle;
+-using android::snapshot::SnapshotManager;
+ 
+ namespace android {
+ namespace init {
+@@ -497,12 +492,6 @@ void SelinuxRestoreContext() {
+     selinux_android_restorecon("/apex", 0);
+     selinux_android_restorecon("/bootstrap-apex", 0);
+     selinux_android_restorecon("/linkerconfig", 0);
+-
+-    // adb remount, snapshot-based updates, and DSUs all create files during
+-    // first-stage init.
+-    RestoreconIfExists(SnapshotManager::GetGlobalRollbackIndicatorPath().c_str(), 0);
+-    RestoreconIfExists("/metadata/gsi",
+-                       SELINUX_ANDROID_RESTORECON_RECURSE | SELINUX_ANDROID_RESTORECON_SKIP_SEHASH);
+ }
+ 
+ int SelinuxKlogCallback(int type, const char* fmt, ...) {
+@@ -672,44 +661,14 @@ void LoadSelinuxPolicyMicrodroid() {
+     LoadSelinuxPolicy(policy);
+ }
+ 
+-// The SELinux setup process is carefully orchestrated around snapuserd. Policy
+-// must be loaded off dynamic partitions, and during an OTA, those partitions
+-// cannot be read without snapuserd. But, with kernel-privileged snapuserd
+-// running, loading the policy will immediately trigger audits.
+-//
+-// We use a five-step process to address this:
+-//  (1) Read the policy into a string, with snapuserd running.
+-//  (2) Rewrite the snapshot device-mapper tables, to generate new dm-user
+-//      devices and to flush I/O.
+-//  (3) Kill snapuserd, which no longer has any dm-user devices to attach to.
+-//  (4) Load the sepolicy and issue critical restorecons in /dev, carefully
+-//      avoiding anything that would read from /system.
+-//  (5) Re-launch snapuserd and attach it to the dm-user devices from step (2).
+-//
+-// After this sequence, it is safe to enable enforcing mode and continue booting.
+ void LoadSelinuxPolicyAndroid() {
+     MountMissingSystemPartitions();
+ 
+     LOG(INFO) << "Opening SELinux policy";
+ 
+-    // Read the policy before potentially killing snapuserd.
+     std::string policy;
+     ReadPolicy(&policy);
+-
+-    auto snapuserd_helper = SnapuserdSelinuxHelper::CreateIfNeeded();
+-    if (snapuserd_helper) {
+-        // Kill the old snapused to avoid audit messages. After this we cannot read from /system
+-        // (or other dynamic partitions) until we call FinishTransition().
+-        snapuserd_helper->StartTransition();
+-    }
+-
+     LoadSelinuxPolicy(policy);
+-
+-    if (snapuserd_helper) {
+-        // Before enforcing, finish the pending snapuserd transition.
+-        snapuserd_helper->FinishTransition();
+-        snapuserd_helper = nullptr;
+-    }
+ }
+ 
+ #ifdef ALLOW_REMOUNT_OVERLAYS
+@@ -786,7 +745,7 @@ int SetupSelinux(char** argv) {
+     SetStdioToDevNull(argv);
+     InitKernelLogging(argv);
+ 
+-    if (REBOOT_BOOTLOADER_ON_PANIC && !AttemptingToBootNewSlot()) {
++    if (REBOOT_BOOTLOADER_ON_PANIC) {
+         InstallRebootSignalHandlers();
+     }
+ 
+diff --git a/init/snapuserd_transition.cpp b/init/snapuserd_transition.cpp
+deleted file mode 100644
+index 1d535b56b..000000000
+--- a/init/snapuserd_transition.cpp
++++ /dev/null
+@@ -1,585 +0,0 @@
+-/*
+- * Copyright (C) 2020 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include "snapuserd_transition.h"
+-
+-#include <sys/mman.h>
+-#include <sys/socket.h>
+-#include <sys/syscall.h>
+-#include <sys/xattr.h>
+-#include <unistd.h>
+-
+-#include <filesystem>
+-#include <string>
+-#include <string_view>
+-#include <thread>
+-
+-#include <android-base/file.h>
+-#include <android-base/logging.h>
+-#include <android-base/parseint.h>
+-#include <android-base/stringprintf.h>
+-#include <android-base/strings.h>
+-#include <android-base/unique_fd.h>
+-#include <cutils/sockets.h>
+-#include <fs_avb/fs_avb.h>
+-#include <fs_mgr.h>
+-#include <fs_mgr/file_wait.h>
+-#include <libsnapshot/snapshot.h>
+-#include <private/android_filesystem_config.h>
+-#include <procinfo/process_map.h>
+-#include <selinux/android.h>
+-#include <snapuserd/snapuserd_client.h>
+-
+-#include "block_dev_initializer.h"
+-#include "lmkd_service.h"
+-#include "service_utils.h"
+-#include "util.h"
+-
+-namespace android {
+-namespace init {
+-
+-using namespace std::string_literals;
+-
+-using android::base::unique_fd;
+-using android::snapshot::SnapshotManager;
+-using android::snapshot::SnapuserdClient;
+-
+-static constexpr char kSnapuserdPath[] = "/system/bin/snapuserd";
+-static constexpr char kSnapuserdFirstStagePidVar[] = "FIRST_STAGE_SNAPUSERD_PID";
+-static constexpr char kSnapuserdFirstStageFdVar[] = "FIRST_STAGE_SNAPUSERD_FD";
+-static constexpr char kSnapuserdLabel[] = "u:object_r:snapuserd_exec:s0";
+-static constexpr char kSnapuserdSocketLabel[] = "u:object_r:snapuserd_socket:s0";
+-
+-void LaunchFirstStageSnapuserd(bool use_ublk) {
+-    SocketDescriptor socket_desc;
+-    socket_desc.name = android::snapshot::kSnapuserdSocket;
+-    socket_desc.type = SOCK_STREAM;
+-    socket_desc.perm = 0660;
+-    socket_desc.uid = AID_SYSTEM;
+-    socket_desc.gid = AID_SYSTEM;
+-
+-    // We specify a label here even though it technically is not needed. During
+-    // first_stage_mount there is no sepolicy loaded. Once sepolicy is loaded,
+-    // we bypass the socket entirely.
+-    auto socket = socket_desc.Create(kSnapuserdSocketLabel);
+-    if (!socket.ok()) {
+-        LOG(FATAL) << "Could not create snapuserd socket: " << socket.error();
+-    }
+-
+-    pid_t pid = fork();
+-    if (pid < 0) {
+-        PLOG(FATAL) << "Cannot launch snapuserd; fork failed";
+-    }
+-    if (pid == 0) {
+-        socket->Publish();
+-
+-        std::vector<char*> argv;
+-        argv.push_back(const_cast<char*>(kSnapuserdPath));
+-        argv.push_back(const_cast<char*>("-user_snapshot"));
+-        if (use_ublk) {
+-            argv.push_back(const_cast<char*>("-ublk"));
+-        } else {
+-            // Lets add -noublk flag so we make the intent explicit
+-            // and don't depend on default flag value in snapuserd_daemon.cpp
+-            argv.push_back(const_cast<char*>("-noublk"));
+-        }
+-        argv.push_back(nullptr);
+-
+-        if (execv(argv[0], argv.data()) < 0) {
+-            PLOG(FATAL) << "Cannot launch snapuserd; execv failed";
+-        }
+-        _exit(127);
+-    }
+-
+-    auto client = SnapuserdClient::Connect(android::snapshot::kSnapuserdSocket, 10s);
+-    if (!client) {
+-        LOG(FATAL) << "Could not connect to first-stage snapuserd";
+-    }
+-
+-    setenv(kSnapuserdFirstStagePidVar, std::to_string(pid).c_str(), 1);
+-
+-    if (!client->RemoveTransitionedDaemonIndicator()) {
+-        LOG(ERROR) << "RemoveTransitionedDaemonIndicator failed";
+-    }
+-
+-    LOG(INFO) << "Relaunched snapuserd with pid: " << pid;
+-}
+-
+-std::optional<pid_t> GetSnapuserdFirstStagePid() {
+-    const char* pid_str = getenv(kSnapuserdFirstStagePidVar);
+-    if (!pid_str) {
+-        return {};
+-    }
+-
+-    int pid = 0;
+-    if (!android::base::ParseInt(pid_str, &pid)) {
+-        LOG(FATAL) << "Could not parse pid in environment, " << kSnapuserdFirstStagePidVar << "="
+-                   << pid_str;
+-    }
+-    return {pid};
+-}
+-
+-static void RelabelLink(const std::string& link) {
+-    selinux_android_restorecon(link.c_str(), 0);
+-
+-    std::string path;
+-    if (android::base::Readlink(link, &path)) {
+-        selinux_android_restorecon(path.c_str(), 0);
+-    }
+-}
+-
+-static void RelabelDeviceMapper() {
+-    selinux_android_restorecon("/dev/device-mapper", 0);
+-
+-    std::error_code ec;
+-    for (auto& iter : std::filesystem::directory_iterator("/dev/block", ec)) {
+-        const auto& path = iter.path();
+-        if (android::base::StartsWith(path.string(), "/dev/block/dm-")) {
+-            selinux_android_restorecon(path.string().c_str(), 0);
+-        }
+-    }
+-}
+-
+-static void RelabelUblkDevices() {
+-    // Relabel ublk block devices: ublkb*
+-    std::error_code ec;
+-    for (auto& iter : std::filesystem::directory_iterator("/dev/block", ec)) {
+-        const auto& path_str = iter.path().string();
+-        if (android::base::StartsWith(path_str, "/dev/block/ublkb")) {
+-            selinux_android_restorecon(path_str.c_str(), 0);
+-        }
+-    }
+-    if (ec) {
+-        LOG(WARNING) << "Error iterating /dev/block/ for ublkb* relabeling: " << ec.message();
+-    }
+-    // Relabel /dev/ublkc* control nodes
+-    for (auto& iter : std::filesystem::directory_iterator("/dev", ec)) {
+-        const auto& path_str = iter.path().string();
+-        if (android::base::StartsWith(path_str, "/dev/ublkc")) {
+-            selinux_android_restorecon(path_str.c_str(), 0);
+-        }
+-    }
+-    if (ec) {
+-        LOG(WARNING) << "Error iterating /dev for ublkc* relabeling: " << ec.message();
+-    }
+-    // Relabel the global ublk-control node
+-    selinux_android_restorecon("/dev/ublk-control", 0);
+-}
+-
+-static std::optional<int> GetRamdiskSnapuserdFd() {
+-    const char* fd_str = getenv(kSnapuserdFirstStageFdVar);
+-    if (!fd_str) {
+-        return {};
+-    }
+-
+-    int fd;
+-    if (!android::base::ParseInt(fd_str, &fd)) {
+-        LOG(FATAL) << "Could not parse fd in environment, " << kSnapuserdFirstStageFdVar << "="
+-                   << fd_str;
+-    }
+-    return {fd};
+-}
+-
+-void RestoreconRamdiskSnapuserd(int fd) {
+-    if (fsetxattr(fd, XATTR_NAME_SELINUX, kSnapuserdLabel, strlen(kSnapuserdLabel) + 1, 0) < 0) {
+-        PLOG(FATAL) << "fsetxattr snapuserd failed";
+-    }
+-}
+-
+-SnapuserdSelinuxHelper::SnapuserdSelinuxHelper(std::unique_ptr<SnapshotManager>&& sm, pid_t old_pid)
+-    : sm_(std::move(sm)), old_pid_(old_pid) {
+-    // Expected to handle dm-user, ublk char and block, dm-linear on top of
+-    // ublk block devices.
+-    sm_->SetUeventRegenCallback([this](const std::string& device) -> bool {
+-        if (android::base::StartsWith(device, "/dev/dm-user/")) {
+-            return block_dev_init_.InitDmUser(android::base::Basename(device));
+-        }
+-        if (android::base::StartsWith(device, "/dev/block/dm-")) {
+-            return block_dev_init_.InitDmDevice(device);
+-        }
+-        if (android::base::StartsWith(device, "/dev/block/ublkb")) {
+-            return block_dev_init_.InitDmDevice(device);
+-        }
+-        if (android::base::StartsWith(device, "/dev/ublk")) {
+-            return block_dev_init_.InitUblkMiscDevices(android::base::Basename(device));
+-        }
+-        return block_dev_init_.InitDevices({device});
+-    });
+-}
+-
+-static void LockAllSystemPages() {
+-    bool ok = true;
+-    auto callback = [&](const android::procinfo::MapInfo& map) -> void {
+-        if (!ok || android::base::StartsWith(map.name, "/dev/") ||
+-            !android::base::StartsWith(map.name, "/")) {
+-            return;
+-        }
+-        auto start = reinterpret_cast<const void*>(map.start);
+-        uint64_t len = android::procinfo::MappedFileSize(map);
+-        if (!len) {
+-            return;
+-        }
+-
+-        if (mlock(start, len) < 0) {
+-            PLOG(ERROR) << "\"" << map.name << "\": mlock(" << start << ", " << len
+-                        << ") failed: pgoff = " << map.pgoff;
+-            ok = false;
+-        }
+-    };
+-
+-    if (!android::procinfo::ReadProcessMaps(getpid(), callback) || !ok) {
+-        LOG(FATAL) << "Could not process /proc/" << getpid() << "/maps file for init";
+-    }
+-}
+-
+-void SnapuserdSelinuxHelper::StartTransition() {
+-    LOG(INFO) << "Starting SELinux transition of snapuserd";
+-
+-    // The restorecon path reads from /system etc, so make sure any reads have
+-    // been cached before proceeding.
+-    auto handle = selinux_android_file_context_handle();
+-    if (!handle) {
+-        LOG(FATAL) << "Could not create SELinux file context handle";
+-    }
+-    selinux_android_set_sehandle(handle);
+-
+-    // We cannot access /system after the transition, so make sure init is
+-    // pinned in memory.
+-    LockAllSystemPages();
+-
+-    argv_.emplace_back("snapuserd");
+-    argv_.emplace_back("-no_socket");
+-    if (!sm_->PrepareSnapuserdArgsForSelinux(&argv_)) {
+-        LOG(FATAL) << "Could not perform selinux transition";
+-    }
+-    // Check if we are going to use ublk path and save it so
+-    // we can re-use decision than checking again.
+-    using_ublk_ = std::any_of(argv_.begin(), argv_.end(),
+-                              [](const std::string& arg) { return arg == "-ublk"; });
+-}
+-
+-void SnapuserdSelinuxHelper::FinishTransition() {
+-    RelabelLink("/dev/block/by-name/super");
+-    RelabelDeviceMapper();
+-
+-    selinux_android_restorecon("/dev/null", 0);
+-    selinux_android_restorecon("/dev/urandom", 0);
+-    selinux_android_restorecon("/dev/kmsg", 0);
+-    selinux_android_restorecon("/dev/dm-user", SELINUX_ANDROID_RESTORECON_RECURSE);
+-    if (using_ublk_) {
+-        RelabelUblkDevices();
+-    }
+-    RelaunchFirstStageSnapuserd();
+-
+-    if (munlockall() < 0) {
+-        PLOG(ERROR) << "munlockall failed";
+-    }
+-}
+-
+-/*
+- * Before starting init second stage, we will wait
+- * for snapuserd daemon to be up and running; bionic libc
+- * may read /system/etc/selinux/plat_property_contexts file
+- * before invoking main() function. This will happen if
+- * init initializes property during second stage. Any access
+- * to /system without snapuserd daemon will lead to a deadlock.
+- *
+- * Thus, we do a simple probe by reading system partition. This
+- * read will eventually be serviced by daemon confirming that
+- * daemon is up and running. Furthermore, we are still in the kernel
+- * domain and sepolicy has not been enforced yet. Thus, access
+- * to these device mapper block devices are ok even though
+- * we may see audit logs.
+- */
+-bool SnapuserdSelinuxHelper::TestSnapuserdIsReady() {
+-    // Wait for the daemon to be fully up. Daemon will write to path
+-    // /metadata/ota/daemon-alive-indicator only when all the threads
+-    // are ready and attached to dm-user.
+-    //
+-    // This check will fail for GRF devices with vendor on Android S.
+-    // snapuserd binary from Android S won't be able to communicate
+-    // and hence, we will fallback and issue I/O to verify
+-    // the presence of daemon.
+-    auto client = std::make_unique<SnapuserdClient>();
+-    if (!client->IsTransitionedDaemonReady()) {
+-        LOG(ERROR) << "IsTransitionedDaemonReady failed";
+-    }
+-
+-    std::string dev = "/dev/block/mapper/system"s + fs_mgr_get_slot_suffix();
+-    android::base::unique_fd fd(open(dev.c_str(), O_RDONLY | O_DIRECT));
+-    if (fd < 0) {
+-        PLOG(ERROR) << "open " << dev << " failed";
+-        return false;
+-    }
+-
+-    void* addr;
+-    ssize_t page_size = getpagesize();
+-    if (posix_memalign(&addr, page_size, page_size) < 0) {
+-        PLOG(ERROR) << "posix_memalign with page size " << page_size;
+-        return false;
+-    }
+-
+-    std::unique_ptr<void, decltype(&::free)> buffer(addr, ::free);
+-
+-    int iter = 0;
+-    while (iter < 10) {
+-        ssize_t n = TEMP_FAILURE_RETRY(pread(fd.get(), buffer.get(), page_size, 0));
+-        if (n < 0) {
+-            // Wait for sometime before retry
+-            std::this_thread::sleep_for(100ms);
+-        } else if (n == page_size) {
+-            return true;
+-        } else {
+-            LOG(ERROR) << "pread returned: " << n << " from: " << dev << " expected: " << page_size;
+-        }
+-
+-        iter += 1;
+-    }
+-
+-    return false;
+-}
+-
+-static bool ReadMessageFromSocket(int sockfd, std::string* message) {
+-    message->clear();
+-
+-    char buffer[4096];  // Adjust buffer size as needed
+-
+-    ssize_t bytes_read = TEMP_FAILURE_RETRY(recv(sockfd, buffer, sizeof(buffer), 0));
+-    if (bytes_read < 0) {
+-        PLOG(ERROR) << "recv() failed";
+-        return false;
+-    } else if (bytes_read == 0) {
+-        LOG(INFO) << "recv() returned 0, peer closed connection";
+-        return false;
+-    }
+-    message->assign(buffer, bytes_read);
+-    return true;
+-}
+-
+-void SnapuserdSelinuxHelper::ProcessSnapuserdUeventRequests(int request_fd) {
+-    std::string message;
+-    auto start_time = std::chrono::steady_clock::now();
+-    auto end_time = start_time + std::chrono::seconds(30);
+-
+-    LOG(INFO) << "Processing UBLK device requests on fd: " << request_fd;
+-    // TODOUBLK: b/414812023
+-    // Consider LOG(FATAL) for early failure.
+-    while (std::chrono::steady_clock::now() < end_time) {
+-        if (!ReadMessageFromSocket(request_fd, &message)) {
+-            LOG(ERROR) << "Failed receiving message on request socketpair from fd: " << request_fd;
+-            break;
+-        }
+-
+-        if (message.find("DONE") != std::string::npos) {
+-            LOG(INFO) << "Received DONE message from snapuserd for UBLK requests on fd: "
+-                      << request_fd;
+-            break;
+-        }
+-
+-        if (!message.empty()) {
+-            LOG(INFO) << "Received UBLK device request: \"" << message
+-                      << "\" on fd: " << request_fd;
+-            auto timeout_ms = 500ms;
+-            if (android::base::StartsWith(message, "/dev/ublkc")) {
+-                block_dev_init_.InitUblkMiscDevices(android::base::Basename(message));
+-                android::fs_mgr::WaitForFile(message, timeout_ms);
+-            } else if (android::base::StartsWith(message, "/dev/block/ublk")) {
+-                block_dev_init_.InitDmDevice(message);
+-                android::fs_mgr::WaitForFile(message, timeout_ms);
+-            } else {
+-                LOG(WARNING) << "Received unknown UBLK device request: \"" << message
+-                             << "\" on fd: " << request_fd;
+-            }
+-        }
+-    }
+-
+-    if (std::chrono::steady_clock::now() >= end_time && message.find("DONE") == std::string::npos) {
+-        LOG(ERROR) << "Timed out waiting for DONE message on UBLK request socketpair from fd: "
+-                   << request_fd;
+-    }
+-}
+-
+-void SnapuserdSelinuxHelper::RelaunchFirstStageSnapuserd() {
+-    if (!sm_->DetachFirstStageSnapuserdForSelinux()) {
+-        LOG(FATAL) << "Could not perform selinux transition";
+-    }
+-
+-    SignalFirstStageSnapuserd(old_pid_, SIGTERM);
+-
+-    auto fd = GetRamdiskSnapuserdFd();
+-    if (!fd) {
+-        LOG(FATAL) << "Environment variable " << kSnapuserdFirstStageFdVar << " was not set!";
+-    }
+-    unsetenv(kSnapuserdFirstStageFdVar);
+-
+-    RestoreconRamdiskSnapuserd(fd.value());
+-    int sockets[2] = {-1, -1};
+-
+-    if (using_ublk_) {
+-        // Create a socket pair for snapuserd to request udev event assistance from init.
+-        // In early boot stages, ueventd might not be ready, so init helps create devices.
+-        // Snapuserd sends device paths it needs; "DONE" signals completion.
+-
+-        if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == -1) {
+-            PLOG(FATAL) << "socketpair failed";
+-        }
+-    }
+-
+-    pid_t pid = fork();
+-    if (pid < 0) {
+-        if (using_ublk_) {
+-            close(sockets[0]);
+-            close(sockets[1]);
+-        }
+-        PLOG(FATAL) << "Fork to relaunch snapuserd failed";
+-    }
+-    if (pid > 0) {
+-        // We don't need the descriptor anymore, and it should be closed to
+-        // avoid leaking into subprocesses.
+-        close(fd.value());
+-
+-        if (using_ublk_) close(sockets[1]);
+-
+-        setenv(kSnapuserdFirstStagePidVar, std::to_string(pid).c_str(), 1);
+-
+-        LOG(INFO) << "Relaunched snapuserd with pid: " << pid;
+-
+-        // Since daemon is not started as a service, we have
+-        // to explicitly set the OOM score to default which is unkillable
+-        std::string oom_str = std::to_string(DEFAULT_OOM_SCORE_ADJUST);
+-        std::string oom_file = android::base::StringPrintf("/proc/%d/oom_score_adj", pid);
+-        if (!android::base::WriteStringToFile(oom_str, oom_file)) {
+-            PLOG(ERROR) << "couldn't write oom_score_adj to snapuserd daemon with pid: " << pid;
+-        }
+-        if (using_ublk_) {
+-            // When UBLK is enabled for snapshots, the newly launched snapuserd instance
+-            // requires assistance from init to create the necessary UBLK device nodes
+-            // (e.g., /dev/ublkc* for control, /dev/block/ublkb* for block devices).
+-            // This is because ueventd is not be fully operational/
+-            //
+-            // To handle this, a socket pair is used:
+-            // - snapuserd (child) writes requested device paths to its end of the socket.
+-            // - init (parent) reads these paths from its end (sockets[0]).
+-            // - init then uses BlockDevInitializer to create/initialize these device nodes
+-            //   and waits for them to appear.
+-            // This communication continues until snapuserd sends a "DONE" message,
+-            // indicating all its required UBLK devices have been requested.
+-            // The ProcessSnapuserdUeventRequests function encapsulates this interaction.
+-            ProcessSnapuserdUeventRequests(sockets[0]);
+-            close(sockets[0]);  // Served its purpose
+-            LOG(INFO) << "Finished processing uevent requests, socket closed.";
+-            // relabel newly created devices
+-            RelabelUblkDevices();
+-        }
+-
+-        if (!TestSnapuserdIsReady()) {
+-            PLOG(FATAL) << "snapuserd daemon failed to launch";
+-        } else {
+-            LOG(INFO) << "snapuserd daemon is up and running";
+-        }
+-        if (using_ublk_) {
+-            // When using ublk for snapshots, the original first-stage snapuserd (old_pid_)
+-            // does not automatically terminate when its device mapper tables are switched
+-            // by the newly launched snapuserd instance. This behavior differs
+-            // from snapuserd instances that use dm-user. Therefore, an explicit SIGKILL
+-            // is necessary to ensure the old instance is terminated.
+-            SignalFirstStageSnapuserd(old_pid_, SIGKILL);
+-        }
+-        return;
+-    }
+-
+-    // Make sure the descriptor is gone after we exec.
+-    if (fcntl(fd.value(), F_SETFD, FD_CLOEXEC) < 0) {
+-        PLOG(FATAL) << "fcntl FD_CLOEXEC failed for snapuserd fd";
+-    }
+-    if (using_ublk_) {
+-        close(sockets[0]);
+-        std::string fd_arg = android::base::StringPrintf("--fd_num=%d", sockets[1]);
+-        argv_.push_back(fd_arg);
+-    }
+-    std::vector<char*> argv;
+-    for (auto& arg : argv_) {
+-        argv.emplace_back(arg.data());
+-    }
+-    argv.emplace_back(nullptr);
+-
+-    int rv = syscall(SYS_execveat, fd.value(), "", reinterpret_cast<char* const*>(argv.data()),
+-                     nullptr, AT_EMPTY_PATH);
+-    if (rv < 0) {
+-        PLOG(FATAL) << "Failed to execveat() snapuserd";
+-    }
+-}
+-
+-std::unique_ptr<SnapuserdSelinuxHelper> SnapuserdSelinuxHelper::CreateIfNeeded() {
+-    if (IsRecoveryMode()) {
+-        return nullptr;
+-    }
+-
+-    auto old_pid = GetSnapuserdFirstStagePid();
+-    if (!old_pid) {
+-        return nullptr;
+-    }
+-
+-    auto sm = SnapshotManager::NewForFirstStageMount();
+-    if (!sm) {
+-        LOG(FATAL) << "Unable to create SnapshotManager";
+-    }
+-    return std::make_unique<SnapuserdSelinuxHelper>(std::move(sm), old_pid.value());
+-}
+-
+-void SignalFirstStageSnapuserd(pid_t pid, int signal) {
+-    if (kill(pid, signal) < 0 && errno != ESRCH) {
+-        LOG(ERROR) << "Signal snapuserd pid failed: " << pid;
+-    } else {
+-        LOG(INFO) << "Sent signal " << signal << " to snapuserd process " << pid;
+-    }
+-}
+-void CleanupSnapuserdSocket() {
+-    auto socket_path = ANDROID_SOCKET_DIR "/"s + android::snapshot::kSnapuserdSocket;
+-    if (access(socket_path.c_str(), F_OK) != 0) {
+-        return;
+-    }
+-
+-    // Tell the daemon to stop accepting connections and to gracefully exit
+-    // once all outstanding handlers have terminated.
+-    if (auto client = SnapuserdClient::Connect(android::snapshot::kSnapuserdSocket, 3s)) {
+-        client->DetachSnapuserd();
+-    }
+-
+-    // Unlink the socket so we can create it again in second-stage.
+-    if (unlink(socket_path.c_str()) < 0) {
+-        PLOG(FATAL) << "unlink " << socket_path << " failed";
+-    }
+-}
+-
+-void SaveRamdiskPathToSnapuserd() {
+-    int fd = open(kSnapuserdPath, O_PATH);
+-    if (fd < 0) {
+-        PLOG(FATAL) << "Unable to open snapuserd: " << kSnapuserdPath;
+-    }
+-
+-    auto value = std::to_string(fd);
+-    if (setenv(kSnapuserdFirstStageFdVar, value.c_str(), 1) < 0) {
+-        PLOG(FATAL) << "setenv failed: " << kSnapuserdFirstStageFdVar << "=" << value;
+-    }
+-}
+-
+-bool IsFirstStageSnapuserdRunning() {
+-    return GetSnapuserdFirstStagePid().has_value();
+-}
+-
+-}  // namespace init
+-}  // namespace android
+diff --git a/init/snapuserd_transition.h b/init/snapuserd_transition.h
+deleted file mode 100644
+index 3caf3b19a..000000000
+--- a/init/snapuserd_transition.h
++++ /dev/null
+@@ -1,90 +0,0 @@
+-/*
+- * Copyright (C) 2020 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#pragma once
+-
+-#include <sys/types.h>
+-
+-#include <optional>
+-#include <string>
+-#include <vector>
+-
+-#include <libsnapshot/snapshot.h>
+-
+-#include "block_dev_initializer.h"
+-
+-namespace android {
+-namespace init {
+-
+-// Fork and exec a new copy of snapuserd.
+-void LaunchFirstStageSnapuserd(bool use_ublk);
+-
+-class SnapuserdSelinuxHelper final {
+-    using SnapshotManager = android::snapshot::SnapshotManager;
+-
+-  public:
+-    SnapuserdSelinuxHelper(std::unique_ptr<SnapshotManager>&& sm, pid_t old_pid);
+-
+-    void StartTransition();
+-    void FinishTransition();
+-
+-    // Return a helper for facilitating the selinux transition of snapuserd.
+-    // If snapuserd is not in use, null is returned. StartTransition() should
+-    // be called after reading policy. FinishTransition() should be called
+-    // after loading policy. In between, no reads of /system or other dynamic
+-    // partitions are possible.
+-    static std::unique_ptr<SnapuserdSelinuxHelper> CreateIfNeeded();
+-
+-  private:
+-    void RelaunchFirstStageSnapuserd();
+-    void ExecSnapuserd();
+-    bool TestSnapuserdIsReady();
+-    void ProcessSnapuserdUeventRequests(int request_fd);
+-
+-    std::unique_ptr<SnapshotManager> sm_;
+-    BlockDevInitializer block_dev_init_;
+-    pid_t old_pid_;
+-    std::vector<std::string> argv_;
+-    bool using_ublk_ = false;
+-};
+-
+-// Remove /dev/socket/snapuserd. This ensures that (1) the existing snapuserd
+-// will receive no new requests, and (2) the next copy we transition to can
+-// own the socket.
+-void CleanupSnapuserdSocket();
+-// Send the specified signal to an instance of snapuserd given a pid.
+-void SignalFirstStageSnapuserd(pid_t pid, int signal);
+-// Save an open fd to /system/bin (in the ramdisk) into an environment. This is
+-// used to later execveat() snapuserd.
+-void SaveRamdiskPathToSnapuserd();
+-
+-#ifndef MICRODROID
+-// Return the pid of the first-stage instances of snapuserd, if it was started.
+-std::optional<pid_t> GetSnapuserdFirstStagePid();
+-// Returns true if first-stage snapuserd is running.
+-bool IsFirstStageSnapuserdRunning();
+-#else
+-constexpr std::optional<pid_t> GetSnapuserdFirstStagePid() {
+-    return {};
+-}
+-
+-constexpr bool IsFirstStageSnapuserdRunning() {
+-    return false;
+-}
+-#endif
+-
+-}  // namespace init
+-}  // namespace android
