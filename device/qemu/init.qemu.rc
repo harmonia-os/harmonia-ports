@@ -1,0 +1,25 @@
+on boot
+    setprop ro.harmonia.device qemu
+
+service console /bin/bash -l
+    class main
+    console hvc0
+    user root
+    group root
+    setenv HOME /root
+    setenv PATH /usr/bin:/system/bin
+
+service smoketest /vendor/bin/qemu-smoketest
+    class main
+    console hvc0
+    user root
+    group root
+    oneshot
+    disabled
+
+on property:ro.boot.harmonia.smoketest=1 && property:sys.boot_completed=1
+    stop console
+    start smoketest
+
+on property:init.svc.ueventd=running && property:ro.boot.harmonia.smoketest=1
+    setprop sys.boot_completed 1

@@ -1,0 +1,5 @@
+virtio_pci_modern_dev.ko
+virtio_pci_legacy_dev.ko
+virtio_pci.ko
+virtio_blk.ko
+virtio_console.ko
