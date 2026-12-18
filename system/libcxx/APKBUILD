@@ -23,5 +23,8 @@ package() {
 	cp -aL "$CLANG_DIR"/android_libc++/platform/$CARCH/include/c++/v1/. "$pkgdir"/usr/include/c++/v1/
 	install -m755 "$CLANG_DIR"/android_libc++/platform/$CARCH/lib/libc++.so "$pkgdir"/usr/lib/
 	install -m644 "$CLANG_DIR"/android_libc++/platform/$CARCH/lib/libc++demangle.a "$pkgdir"/usr/lib/
+	install -m644 "$CLANG_DIR"/android_libc++/platform/$CARCH/lib/libc++_static.a "$pkgdir"/usr/lib/
+	install -m644 "$CLANG_DIR"/android_libc++/platform/$CARCH/lib/libc++abi.a "$pkgdir"/usr/lib/
+	echo 'INPUT(-lc++_static -lc++abi)' > "$pkgdir"/usr/lib/libc++.a
 	install -m644 "$res"/lib/linux/$CARCH/libunwind.a "$pkgdir"/usr/lib/
 }

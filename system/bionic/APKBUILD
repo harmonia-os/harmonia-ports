@@ -114,6 +114,11 @@ package() {
 	for o in output/crt*.o; do
 		install -m644 "$o" "$pkgdir"/usr/lib/
 	done
+	for a in libc libm libdl libdl_android; do
+		(cd output && "$AR" rcsD "$pkgdir"/usr/lib/$a.a $("$AR" t lib$a.a))
+	done
+	"$AR" qLD "$pkgdir"/usr/lib/libc.a "$SYSROOT"/usr/lib/bionic/librust_bionic.a
+	"$AR" sD "$pkgdir"/usr/lib/libc.a
 	local f
 	for f in "$pkgdir"/usr/lib/*.so; do
 		"$STRIP" --strip-unneeded "$f"
@@ -147,7 +152,7 @@ c9725492c2666855656cf025620ba98f965f9129492ec5e516b087572d563f4de93f291bb97ff8f6
 37dbcd4ff5db2e9788a80090d86d3ee9854f786f82619541aacf84c096f7154ba09dd0059eb27a0ce747e58393321816585567a40181148a989a56914df204b4  googletest-9bcfc87429e9a9e02ccf2b8424b748f05c4842a5.tar
 511a5ee82e8f849e2ad9cb36470660b8a31c7d78b08136bfe5eba9a0b87f319eff2210a9ae5f9c865239c72069cc6bdf53f27681435707aeda981e2a91c1f9f4  build-fs_config-90d006387398ae6899145e6531a304500cfa0f70.tar
 915755c84f849ee4d79d2061d1f55d280379e617043a6907146c2f80d7f1218fdf02fe239ed127df99d08769f4824aab8ea2d11782c4c27190c4086c420d67fc  prelude.meson
-d9bacece207e1fd967f3cadb1483192f033c6fa81e2edc138f1f84d1537f19e06267ce64bd5f2f3fd7089174886c7967bea5514de5a583b5b1a629491e694896  bionic-x86_64.meson
-ba3e941cdd8ebbf1b4d8ec4293fa7eeec5f4618d3037cc48259572e3a7ee9fbcea2f57d3b597531e13d4855b8c20e1fd00abe47df204ec7fff6696d8c42ec053  bionic-aarch64.meson
+c1428e329928cf44dd1483b2dadced2e31a40cfcc912b135106f4e853fdc9ae8938719d733a86ce909ddb7fa77a140be20efe8c04d7e2729705fd5773ab98e89  bionic-x86_64.meson
+279de65fe771a5da4860edc80788d2b04edcb21bfa839dbb789c771afcc946a62b768c7d1b49b31f9ba834b2b2bf8466d950dce84279fdb8427dce060355b09a  bionic-aarch64.meson
 6179776e880ce50c2cc0834f3d91225590198906635003206155e392c008239f5337db7fb926038c9489bb99bc511afe00d5c737a492e91e4896ed3198f142e7  meson_options.txt
 "

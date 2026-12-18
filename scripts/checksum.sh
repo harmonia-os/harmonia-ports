@@ -21,10 +21,10 @@ for entry in $source; do
 	else
 		fname="${entry##*/}"
 	fi
-	if [ -f "$srcdir/$fname" ]; then
-		f="$srcdir/$fname"
-	elif [ -f "$PKG_DIR/$fname" ]; then
+	if [ -f "$PKG_DIR/$fname" ]; then
 		f="$PKG_DIR/$fname"
+	elif [ -f "$srcdir/$fname" ]; then
+		f="$srcdir/$fname"
 	else
 		echo "missing $fname: build $PKG_PATH first" >&2
 		exit 1

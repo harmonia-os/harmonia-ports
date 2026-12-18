@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPTS_DIR/lib/env.sh"
 
-for tool in clang meson ninja pkgconf expat wayland-scanner apk-tools gperf cmake glib-tools rust libbase aidl hidl-gen protoc; do
+for tool in clang meson ninja pkgconf expat wayland-scanner apk-tools gperf cmake glib-tools rust libbase aidl hidl-gen protoc sysprop; do
 	want="$(sed -n "s/^pkgver=//p" "$PORTS_DIR/host/$tool/APKBUILD")"
 	if [ "$(cat "$HOST_DIR/.installed/$tool" 2>/dev/null)" != "$want" ]; then
 		"$SCRIPTS_DIR/build-host-pkg.sh" "host/$tool"
@@ -26,8 +26,7 @@ done
 if [ "\$link" = 1 ]; then
 	exec "$CLANG_DIR/bin/$driver" --target=$TRIPLE$API_LEVEL --sysroot="$SYSROOT" $extra \\
 		-fuse-ld=lld -rtlib=compiler-rt -unwindlib=libunwind \\
-		-L"$SYSROOT/usr/lib" -Wl,-rpath-link,"$SYSROOT/usr/lib" \\
-		-Wl,--dynamic-linker=/system/bin/linker64 "\$@"
+		-L"$SYSROOT/usr/lib" -Wl,-rpath-link,"$SYSROOT/usr/lib" "\$@"
 fi
 exec "$CLANG_DIR/bin/$driver" --target=$TRIPLE$API_LEVEL --sysroot="$SYSROOT" "\$@"
 WRAP

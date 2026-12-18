@@ -49,3 +49,7 @@
 --shared libc
 --shared libm
 --binary linker
+--static libc
+--static libm
+--static libdl
+--static libdl_android
