@@ -2,29 +2,34 @@ pkgname=linkerconfig
 pkgver=17.0.0
 pkgrel=0
 pkgdesc="Generates the dynamic linker namespace configuration"
-url="https://github.com/harmonia-os/android_system_linkerconfig"
+url="https://android.googlesource.com/platform/system/linkerconfig"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="libbase liblog libtinyxml2 protobuf"
 makedepends="libbase liblog libtinyxml2 protobuf"
 options="!check"
 
-_gh=https://github.com/harmonia-os
-_linkerconfig=f260814c4b2beb98d4e3364e9204c92168c398d7
-_apex=8fd95b3592555da3403116752b674138eadd9a7e
-_soong=981d09833ae3cb5bf027ad5a0c9d49071c0b981e
+_aosp=https://android.googlesource.com/platform
+_los=https://github.com/LineageOS
+_linkerconfig=f6b4bd983b909a907cf7e9fae8a6365d827638b6
+_apex=59d83a85755f8d9583c72483625d2bdb5f6e1d5c
+_soong=e25cd8c9937ec7a739a209a310986064d4785dce
 source="
-	linkerconfig-$_linkerconfig.tar::git+$_gh/android_system_linkerconfig#commit=$_linkerconfig
-	apex-$_apex.tar::git+$_gh/android_system_apex#commit=$_apex&path=libs/libapexutil,apexd/apex-info-list-cpp,proto
-	soong-linkerconfig-$_soong.tar::git+$_gh/android_build_soong#commit=$_soong&path=linkerconfig/proto
+	linkerconfig-$_linkerconfig.tar::git+$_aosp/system/linkerconfig#commit=$_linkerconfig
+	apex-$_apex.tar::git+$_los/android_system_apex#commit=$_apex&path=libs/libapexutil,proto
+	soong-linkerconfig-$_soong.tar::git+$_los/android_build_soong#commit=$_soong&path=linkerconfig/proto
 	prelude.meson
 	linkerconfig-x86_64.meson
 	linkerconfig-aarch64.meson
+	0001-linkerconfig-Add-Linux-FHS-paths-LLNDK-exports-and-I.patch
+	apex-0001-apexd-Add-native-apex-info-list-parser.patch
 	"
 builddir="$srcdir"
 _tree="$srcdir/tree"
 
 prepare() {
+	patch -d "$srcdir"/linkerconfig-$_linkerconfig -p1 -N --no-backup-if-mismatch < "$srcdir"/0001-linkerconfig-Add-Linux-FHS-paths-LLNDK-exports-and-I.patch
+	patch -d "$srcdir"/apex-$_apex -p1 -N --no-backup-if-mismatch < "$srcdir"/apex-0001-apexd-Add-native-apex-info-list-parser.patch
 	mkdir -p "$_tree"/system "$_tree"/build
 	ln -sfn "$srcdir"/linkerconfig-$_linkerconfig "$_tree"/system/linkerconfig
 	ln -sfn "$srcdir"/apex-$_apex "$_tree"/system/apex
@@ -43,10 +48,12 @@ package() {
 }
 
 sha512sums="
-2dd79578e752bb1563ca094b4e48a0a9e39648f546f461e6353c3a7c6c6461e84fe579f0928658f6644a6373078909241fb05789987d90bbd229dbf4c5644ba4  linkerconfig-f260814c4b2beb98d4e3364e9204c92168c398d7.tar
-3fbe318bc26f7d6558fc7093b9706a0a5344a08acd21f6ddc1a23a9968e3fc3f5a53f3ccfa1a889661d42ef2e8534e478ac3a2f8550ca7118e5d3651d5957df4  apex-8fd95b3592555da3403116752b674138eadd9a7e.tar
-b9e72dc19e6ccee7cc972d02091d60dc84b059399d88a474edebd9e6c01386fa3ff5ae0d627f73ad0698b4217520f9872d76ced6c3792a3544525840f8919850  soong-linkerconfig-981d09833ae3cb5bf027ad5a0c9d49071c0b981e.tar
+6c3b939a4343975aea8cb6450ba582629dd6ed3b4bc8c32f583523adec7ad09ea8cef2a94ae2d2bb4147b986baa87c44e43a81c58696930056e7c1783ccd2656  linkerconfig-f6b4bd983b909a907cf7e9fae8a6365d827638b6.tar
+b4b3c1493ed33743d9145c1c2f974347518bec8f281af7d5f70aecfa81346c794c1ba762fec72cdde7e3bd77b45f117c284630ae96259d642afb3005457078fe  apex-59d83a85755f8d9583c72483625d2bdb5f6e1d5c.tar
+4587281c364ab0ca6b33155e5456f6d15e0c86b636119a3cb765ddfc87ea73c03c87284ed67420d57f8bb20fd59408f35e137f8dc61ceb83a4d5e9f247ed335c  soong-linkerconfig-e25cd8c9937ec7a739a209a310986064d4785dce.tar
 29bc4e51f9386de762039af5ae7fd11382db405a46b8b5b201e37028caf06302268e8f80157278126bf1c617822755a051da55edc735d596a81a278d7353f935  prelude.meson
 9353f6dbdf87e87e280ac551a14f7923716bd98078528d9b9357f25a7525b341fdaf1b1ddd07f3cffdd840b76ea4fc353fa3428f39e79a9078b5bca406574924  linkerconfig-x86_64.meson
 2aa7359cc36ab45f0530b864f3f69c6aabcdefff6192316a7e24eab838366784cca445a4e93176ca5109de7f85f390d7135eecb99f961859d500ebe8723817bc  linkerconfig-aarch64.meson
+48a5dd97de46d250eee863d65f370a6863a103f874f98bfc02b6d2258be714a81a00e198a79feceba0f9eb6608d33a4a56924337902922d1030272971ca152a0  0001-linkerconfig-Add-Linux-FHS-paths-LLNDK-exports-and-I.patch
+ed43e9ceec3f9238dde72a4957f3526c5ff9ec0fbabfdcc5813a81827a0532d6de91bca1516ad4ef185d0e983bd329cf24570abb733fc5bc7fdf914b092878cc  apex-0001-apexd-Add-native-apex-info-list-parser.patch
 "

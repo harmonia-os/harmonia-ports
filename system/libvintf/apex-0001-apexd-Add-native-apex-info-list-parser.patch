@@ -1,0 +1,372 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 12:16:15 +0300
+Subject: [PATCH] apexd: Drop JDK, xsdc, statsd, vold and microdroid
+ dependencies
+
+---
+ apexd/apex-info-list-cpp/com_android_apex.cpp | 242 ++++++++++++++++++
+ apexd/apex-info-list-cpp/com_android_apex.h   | 105 ++++++++
+ 2 files changed, 347 insertions(+)
+ create mode 100644 apexd/apex-info-list-cpp/com_android_apex.cpp
+ create mode 100644 apexd/apex-info-list-cpp/com_android_apex.h
+
+diff --git a/apexd/apex-info-list-cpp/com_android_apex.cpp b/apexd/apex-info-list-cpp/com_android_apex.cpp
+new file mode 100644
+index 00000000..9e7568c2
+--- /dev/null
++++ b/apexd/apex-info-list-cpp/com_android_apex.cpp
+@@ -0,0 +1,242 @@
++#include "com_android_apex.h"
++
++#include <cstdlib>
++#include <cstring>
++#include <utility>
++
++#include <tinyxml2.h>
++
++namespace com::android::apex {
++namespace {
++
++const std::string kEmptyString;
++
++void WriteEscapedAttr(std::ostream& out, const std::string& val) {
++  for (char c : val) {
++    switch (c) {
++      case '&':  out << "&amp;"; break;
++      case '"':  out << "&quot;"; break;
++      case '<':  out << "&lt;"; break;
++      case '>':  out << "&gt;"; break;
++      default:   out << c; break;
++    }
++  }
++}
++
++std::optional<std::string> ReadStringAttr(tinyxml2::XMLElement* el, const char* name) {
++  const char* val = el->Attribute(name);
++  if (val == nullptr) return std::nullopt;
++  return std::string(val);
++}
++
++std::optional<int64_t> ReadInt64Attr(tinyxml2::XMLElement* el, const char* name) {
++  const char* val = el->Attribute(name);
++  if (val == nullptr) return std::nullopt;
++  char* end = nullptr;
++  long long parsed = std::strtoll(val, &end, 10);
++  if (end == val || *end != '\0') return std::nullopt;
++  return static_cast<int64_t>(parsed);
++}
++
++std::optional<bool> ReadBoolAttr(tinyxml2::XMLElement* el, const char* name) {
++  const char* val = el->Attribute(name);
++  if (val == nullptr) return std::nullopt;
++  if (std::strcmp(val, "true") == 0 || std::strcmp(val, "1") == 0) return true;
++  if (std::strcmp(val, "false") == 0 || std::strcmp(val, "0") == 0) return false;
++  return std::nullopt;
++}
++
++}  // namespace
++
++ApexInfo::ApexInfo(std::optional<std::string> moduleName,
++                   std::optional<std::string> modulePath,
++                   std::optional<std::string> preinstalledModulePath,
++                   std::optional<int64_t> versionCode,
++                   std::optional<std::string> versionName,
++                   std::optional<bool> isFactory,
++                   std::optional<bool> isActive,
++                   std::optional<int64_t> lastUpdateMillis,
++                   std::optional<bool> provideSharedApexLibs,
++                   std::optional<std::string> partition)
++    : moduleName_(std::move(moduleName)),
++      modulePath_(std::move(modulePath)),
++      preinstalledModulePath_(std::move(preinstalledModulePath)),
++      versionCode_(versionCode),
++      versionName_(std::move(versionName)),
++      isFactory_(isFactory),
++      isActive_(isActive),
++      lastUpdateMillis_(lastUpdateMillis),
++      provideSharedApexLibs_(provideSharedApexLibs),
++      partition_(std::move(partition)) {}
++
++const std::string& ApexInfo::getModuleName() const {
++  return moduleName_.has_value() ? *moduleName_ : kEmptyString;
++}
++bool ApexInfo::hasModuleName() const { return moduleName_.has_value(); }
++void ApexInfo::setModuleName(std::string value) { moduleName_ = std::move(value); }
++
++const std::string& ApexInfo::getModulePath() const {
++  return modulePath_.has_value() ? *modulePath_ : kEmptyString;
++}
++bool ApexInfo::hasModulePath() const { return modulePath_.has_value(); }
++void ApexInfo::setModulePath(std::string value) { modulePath_ = std::move(value); }
++
++const std::string& ApexInfo::getPreinstalledModulePath() const {
++  return preinstalledModulePath_.has_value() ? *preinstalledModulePath_ : kEmptyString;
++}
++bool ApexInfo::hasPreinstalledModulePath() const { return preinstalledModulePath_.has_value(); }
++void ApexInfo::setPreinstalledModulePath(std::string value) {
++  preinstalledModulePath_ = std::move(value);
++}
++
++int64_t ApexInfo::getVersionCode() const { return versionCode_.value_or(0); }
++bool ApexInfo::hasVersionCode() const { return versionCode_.has_value(); }
++void ApexInfo::setVersionCode(int64_t value) { versionCode_ = value; }
++
++const std::string& ApexInfo::getVersionName() const {
++  return versionName_.has_value() ? *versionName_ : kEmptyString;
++}
++bool ApexInfo::hasVersionName() const { return versionName_.has_value(); }
++void ApexInfo::setVersionName(std::string value) { versionName_ = std::move(value); }
++
++bool ApexInfo::getIsFactory() const { return isFactory_.value_or(false); }
++bool ApexInfo::hasIsFactory() const { return isFactory_.has_value(); }
++void ApexInfo::setIsFactory(bool value) { isFactory_ = value; }
++
++bool ApexInfo::getIsActive() const { return isActive_.value_or(false); }
++bool ApexInfo::hasIsActive() const { return isActive_.has_value(); }
++void ApexInfo::setIsActive(bool value) { isActive_ = value; }
++
++int64_t ApexInfo::getLastUpdateMillis() const { return lastUpdateMillis_.value_or(0); }
++bool ApexInfo::hasLastUpdateMillis() const { return lastUpdateMillis_.has_value(); }
++void ApexInfo::setLastUpdateMillis(int64_t value) { lastUpdateMillis_ = value; }
++
++bool ApexInfo::getProvideSharedApexLibs() const {
++  return provideSharedApexLibs_.value_or(false);
++}
++bool ApexInfo::hasProvideSharedApexLibs() const { return provideSharedApexLibs_.has_value(); }
++void ApexInfo::setProvideSharedApexLibs(bool value) { provideSharedApexLibs_ = value; }
++
++const std::string& ApexInfo::getPartition() const {
++  return partition_.has_value() ? *partition_ : kEmptyString;
++}
++bool ApexInfo::hasPartition() const { return partition_.has_value(); }
++void ApexInfo::setPartition(std::string value) { partition_ = std::move(value); }
++
++void ApexInfo::write(std::ostream& out, const std::string& name) const {
++  out << "    <" << name;
++  if (hasModuleName()) {
++    out << " moduleName=\"";
++    WriteEscapedAttr(out, getModuleName());
++    out << "\"";
++  }
++  if (hasModulePath()) {
++    out << " modulePath=\"";
++    WriteEscapedAttr(out, getModulePath());
++    out << "\"";
++  }
++  if (hasPreinstalledModulePath()) {
++    out << " preinstalledModulePath=\"";
++    WriteEscapedAttr(out, getPreinstalledModulePath());
++    out << "\"";
++  }
++  if (hasVersionCode()) {
++    out << " versionCode=\"" << getVersionCode() << "\"";
++  }
++  if (hasVersionName()) {
++    out << " versionName=\"";
++    WriteEscapedAttr(out, getVersionName());
++    out << "\"";
++  }
++  if (hasIsFactory()) {
++    out << " isFactory=\"" << (getIsFactory() ? "true" : "false") << "\"";
++  }
++  if (hasIsActive()) {
++    out << " isActive=\"" << (getIsActive() ? "true" : "false") << "\"";
++  }
++  if (hasLastUpdateMillis()) {
++    out << " lastUpdateMillis=\"" << getLastUpdateMillis() << "\"";
++  }
++  if (hasProvideSharedApexLibs()) {
++    out << " provideSharedApexLibs=\""
++        << (getProvideSharedApexLibs() ? "true" : "false") << "\"";
++  }
++  if (hasPartition()) {
++    out << " partition=\"";
++    WriteEscapedAttr(out, getPartition());
++    out << "\"";
++  }
++  out << " />\n";
++}
++
++ApexInfo ApexInfo::read(tinyxml2::XMLElement* root) {
++  return ApexInfo(
++      ReadStringAttr(root, "moduleName"),
++      ReadStringAttr(root, "modulePath"),
++      ReadStringAttr(root, "preinstalledModulePath"),
++      ReadInt64Attr(root, "versionCode"),
++      ReadStringAttr(root, "versionName"),
++      ReadBoolAttr(root, "isFactory"),
++      ReadBoolAttr(root, "isActive"),
++      ReadInt64Attr(root, "lastUpdateMillis"),
++      ReadBoolAttr(root, "provideSharedApexLibs"),
++      ReadStringAttr(root, "partition"));
++}
++
++ApexInfoList::ApexInfoList(std::vector<ApexInfo> apexInfo)
++    : apexInfo_(std::move(apexInfo)) {}
++
++const std::vector<ApexInfo>& ApexInfoList::getApexInfo() const { return apexInfo_; }
++bool ApexInfoList::hasApexInfo() const { return !apexInfo_.empty(); }
++const ApexInfo* ApexInfoList::getFirstApexInfo() const {
++  return apexInfo_.empty() ? nullptr : &apexInfo_.front();
++}
++
++void ApexInfoList::write(std::ostream& out, const std::string& name) const {
++  out << "<" << name << ">\n";
++  for (const auto& item : apexInfo_) {
++    item.write(out, "apex-info");
++  }
++  out << "</" << name << ">\n";
++}
++
++ApexInfoList ApexInfoList::read(tinyxml2::XMLElement* root) {
++  std::vector<ApexInfo> list;
++  for (tinyxml2::XMLElement* child = root->FirstChildElement("apex-info");
++       child != nullptr;
++       child = child->NextSiblingElement("apex-info")) {
++    list.push_back(ApexInfo::read(child));
++  }
++  return ApexInfoList(std::move(list));
++}
++
++std::optional<ApexInfoList> readApexInfoList(const char* configFile) {
++  tinyxml2::XMLDocument doc;
++  if (doc.LoadFile(configFile) != tinyxml2::XML_SUCCESS) {
++    return std::nullopt;
++  }
++  tinyxml2::XMLElement* root = doc.FirstChildElement("apex-info-list");
++  if (root == nullptr) {
++    return std::nullopt;
++  }
++  return ApexInfoList::read(root);
++}
++
++std::optional<ApexInfoList> parseApexInfoList(const char* xml) {
++  tinyxml2::XMLDocument doc;
++  if (doc.Parse(xml) != tinyxml2::XML_SUCCESS) {
++    return std::nullopt;
++  }
++  tinyxml2::XMLElement* root = doc.FirstChildElement("apex-info-list");
++  if (root == nullptr) {
++    return std::nullopt;
++  }
++  return ApexInfoList::read(root);
++}
++
++void write(std::ostream& out, const ApexInfoList& apexInfoList) {
++  out << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
++  apexInfoList.write(out, "apex-info-list");
++}
++
++}  // namespace com::android::apex
+diff --git a/apexd/apex-info-list-cpp/com_android_apex.h b/apexd/apex-info-list-cpp/com_android_apex.h
+new file mode 100644
+index 00000000..f15cde19
+--- /dev/null
++++ b/apexd/apex-info-list-cpp/com_android_apex.h
+@@ -0,0 +1,105 @@
++#pragma once
++
++#include <cstdint>
++#include <optional>
++#include <ostream>
++#include <string>
++#include <vector>
++
++namespace tinyxml2 {
++class XMLElement;
++}
++
++namespace com::android::apex {
++
++class ApexInfo {
++ public:
++  ApexInfo() = default;
++  ApexInfo(std::optional<std::string> moduleName,
++           std::optional<std::string> modulePath,
++           std::optional<std::string> preinstalledModulePath,
++           std::optional<int64_t> versionCode,
++           std::optional<std::string> versionName,
++           std::optional<bool> isFactory,
++           std::optional<bool> isActive,
++           std::optional<int64_t> lastUpdateMillis,
++           std::optional<bool> provideSharedApexLibs,
++           std::optional<std::string> partition);
++
++  const std::string& getModuleName() const;
++  bool hasModuleName() const;
++  void setModuleName(std::string value);
++
++  const std::string& getModulePath() const;
++  bool hasModulePath() const;
++  void setModulePath(std::string value);
++
++  const std::string& getPreinstalledModulePath() const;
++  bool hasPreinstalledModulePath() const;
++  void setPreinstalledModulePath(std::string value);
++
++  int64_t getVersionCode() const;
++  bool hasVersionCode() const;
++  void setVersionCode(int64_t value);
++
++  const std::string& getVersionName() const;
++  bool hasVersionName() const;
++  void setVersionName(std::string value);
++
++  bool getIsFactory() const;
++  bool hasIsFactory() const;
++  void setIsFactory(bool value);
++
++  bool getIsActive() const;
++  bool hasIsActive() const;
++  void setIsActive(bool value);
++
++  int64_t getLastUpdateMillis() const;
++  bool hasLastUpdateMillis() const;
++  void setLastUpdateMillis(int64_t value);
++
++  bool getProvideSharedApexLibs() const;
++  bool hasProvideSharedApexLibs() const;
++  void setProvideSharedApexLibs(bool value);
++
++  const std::string& getPartition() const;
++  bool hasPartition() const;
++  void setPartition(std::string value);
++
++  void write(std::ostream& out, const std::string& name) const;
++  static ApexInfo read(tinyxml2::XMLElement* root);
++
++ private:
++  std::optional<std::string> moduleName_;
++  std::optional<std::string> modulePath_;
++  std::optional<std::string> preinstalledModulePath_;
++  std::optional<int64_t> versionCode_;
++  std::optional<std::string> versionName_;
++  std::optional<bool> isFactory_;
++  std::optional<bool> isActive_;
++  std::optional<int64_t> lastUpdateMillis_;
++  std::optional<bool> provideSharedApexLibs_;
++  std::optional<std::string> partition_;
++};
++
++class ApexInfoList {
++ public:
++  ApexInfoList() = default;
++  explicit ApexInfoList(std::vector<ApexInfo> apexInfo);
++
++  const std::vector<ApexInfo>& getApexInfo() const;
++  bool hasApexInfo() const;
++  const ApexInfo* getFirstApexInfo() const;
++
++  void write(std::ostream& out, const std::string& name) const;
++  static ApexInfoList read(tinyxml2::XMLElement* root);
++
++ private:
++  std::vector<ApexInfo> apexInfo_;
++};
++
++std::optional<ApexInfoList> readApexInfoList(const char* configFile);
++std::optional<ApexInfoList> parseApexInfoList(const char* xml);
++void write(std::ostream& out, const ApexInfoList& apexInfoList);
++
++}  // namespace com::android::apex

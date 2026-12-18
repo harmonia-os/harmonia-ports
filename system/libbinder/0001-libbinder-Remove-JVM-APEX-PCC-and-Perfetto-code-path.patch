@@ -1,0 +1,270 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 10:40:48 +0300
+Subject: [PATCH 1/2] libbinder: Remove JVM, APEX, PCC and Perfetto code paths
+
+Change-Id: Ibed43c5ec8993f07354788a8d9234e5e6018a773
+---
+ libs/binder/IPCThreadState.cpp  | 63 ++-------------------------------
+ libs/binder/IServiceManager.cpp |  5 ---
+ libs/binder/JvmUtils.h          | 23 ------------
+ libs/binder/ProcessState.cpp    |  2 ++
+ libs/binder/RpcSession.cpp      | 57 -----------------------------
+ 5 files changed, 4 insertions(+), 146 deletions(-)
+
+diff --git a/libs/binder/IPCThreadState.cpp b/libs/binder/IPCThreadState.cpp
+index 6c4dd469b8..0c5cdd61f6 100644
+--- a/libs/binder/IPCThreadState.cpp
++++ b/libs/binder/IPCThreadState.cpp
+@@ -23,18 +23,6 @@
+ #include <binder/ProcessState.h>
+ #include <binder/TextOutput.h>
+ 
+-#if defined(__ANDROID__) && !defined(__TRUSTY__)
+-#define PCC_LOGGING
+-#endif
+-#if defined(PCC_LOGGING)
+-#include <android/app/privatecompute/IPccSandboxManagerNative.h>
+-#include <binder/IServiceManager.h>
+-#include <binder/PersistableBundle.h>
+-#include <private/android_filesystem_config.h>
+-#include <utils/String8.h>
+-#include <chrono>
+-#endif // PCC_LOGGING
+-
+ #include <utils/CallStack.h>
+ #include <utils/SystemClock.h>
+ 
+@@ -51,7 +39,9 @@
+ 
+ #include "Utils.h"
+ #include "binder_module.h"
++#ifdef BINDER_WITH_OBSERVERS
+ #include "observer/BinderObserver.h"
++#endif
+ 
+ #include "android_os_binder_flags.h"
+ 
+@@ -1696,52 +1686,10 @@ status_t IPCThreadState::executeCommand(int32_t cmd)
+ // Flag gated: isOutgoingTransactionsAuditable is only set if
+ // android.app.privatecompute.flags.Flags.enablePccFrameworkSupport is true.
+ bool IPCThreadState::logPccTransaction(BBinder* binder, uint32_t code, uid_t callingUid) {
+-#if !defined(PCC_LOGGING)
+     (void)binder;
+     (void)code;
+     (void)callingUid;
+     return false;
+-#else
+-    // Only log if this process is PCC/PCS.
+-    if (!ProcessState::self()->isOutgoingTransactionsAuditable()) {
+-        return false;
+-    }
+-    // Do not log PCC -> PCC transactions.
+-    if (callingUid >= AID_PCC_COMPONENT_PROCESS_START
+-        && callingUid <= AID_PCC_COMPONENT_PROCESS_END) {
+-        return false;
+-    }
+-
+-    sp<android::app::privatecompute::IPccSandboxManagerNative> service =
+-            interface_cast<app::privatecompute::IPccSandboxManagerNative>(
+-                    defaultServiceManager()->checkService(String16("pcc_sandbox_native")));
+-
+-    if (service == nullptr) {
+-        // Rate-limit the logging, as this could be spammy.
+-        [[clang::no_destroy]] static std::atomic<std::chrono::steady_clock::time_point>
+-                lastLogTime(std::chrono::steady_clock::time_point::min());
+-        auto now = std::chrono::steady_clock::now();
+-        auto last = lastLogTime.load(std::memory_order_relaxed);
+-        // The first and second conditions are to prevent undefined behaviors; the first when last
+-        // is a large negative number, the second in case the clock is not monotonic.
+-        // The third is the rate-limit we want to enforce.
+-        if ((last == std::chrono::steady_clock::time_point::min() || last > now || now - last > 1s)
+-            && lastLogTime.compare_exchange_strong(last, now, std::memory_order_relaxed)) {
+-            ALOGW("Failed to get IPccSandboxManager service.");
+-        }
+-        return false;
+-    }
+-
+-    android::os::PersistableBundle bundle;
+-    bundle.putString(String16("interface_name"), String16(binder->getInterfaceDescriptor()));
+-    bundle.putString(String16("method_name"), String16(binder->getFunctionName(code).c_str()));
+-    ::android::binder::Status status = service->writeToAuditLog(bundle);
+-    if (!status.isOk()) {
+-        ALOGW("Failed to write to audit log: %s", status.toString8().c_str());
+-        return false;
+-    }
+-    return true;
+-#endif // PCC_LOGGING
+ }
+ 
+ 
+@@ -1753,13 +1701,6 @@ status_t IPCThreadState::doTransactBinder(BBinder* binder, uint32_t code, const
+             mProcess->mBinderObserver->onBeginTransaction(binder, code, getCallingUid());
+ #endif
+     status_t error = binder->transact(code, data, reply, flags);
+-#if defined(PCC_LOGGING)
+-    // PCC Next: Audit Mode. For PCC components and gateway apps, send binder transaction data to
+-    // the audit log.
+-    if (error == NO_ERROR) {
+-        logPccTransaction(binder, code, getCallingUid());
+-    }
+-#endif // PCC_LOGGING
+ #ifdef BINDER_WITH_OBSERVERS
+     mProcess->mBinderObserver->onEndTransaction(mBinderStatsQueue, callInfo);
+ #endif
+diff --git a/libs/binder/IServiceManager.cpp b/libs/binder/IServiceManager.cpp
+index 0a564aa0fb..32e8fe6848 100644
+--- a/libs/binder/IServiceManager.cpp
++++ b/libs/binder/IServiceManager.cpp
+@@ -54,7 +54,6 @@
+ #endif
+ 
+ #if defined(__ANDROID__) && !defined(__ANDROID_RECOVERY__) && !defined(__ANDROID_NATIVE_BRIDGE__)
+-#include <android/apexsupport.h>
+ #include <vndksupport/linker.h>
+ #endif
+ 
+@@ -562,10 +561,6 @@ void* openDeclaredPassthroughHal(const String16& interface, const String16& inst
+         return nullptr;
+     }
+     String16 libraryName = interface + String16(".") + instance + String16(".so");
+-    if (auto updatableViaApex = sm->updatableViaApex(name); updatableViaApex.has_value()) {
+-        return AApexSupport_loadLibrary(String8(libraryName).c_str(),
+-                                        String8(*updatableViaApex).c_str(), flag);
+-    }
+     return android_load_sphal_library(String8(libraryName).c_str(), flag);
+ #else
+     (void)interface;
+diff --git a/libs/binder/JvmUtils.h b/libs/binder/JvmUtils.h
+index 169db28cd1..065700b14a 100644
+--- a/libs/binder/JvmUtils.h
++++ b/libs/binder/JvmUtils.h
+@@ -13,34 +13,11 @@
+  * See the License for the specific language governing permissions and
+  * limitations under the License.
+  */
+-#if defined(__ANDROID__) && !defined(__ANDROID_RECOVERY__)
+-#include <dlfcn.h>
+-#include <jni.h>
+-extern "C" JavaVM* AndroidRuntimeGetJavaVM();
+-#endif
+ namespace {
+-#if !defined(__ANDROID__) || defined(__ANDROID_RECOVERY__)
+ static void* getJavaVM() {
+     return nullptr;
+ }
+ bool isThreadAttachedToJVM() {
+     return false;
+ }
+-#else
+-static JavaVM* getJavaVM() {
+-    static auto fn = reinterpret_cast<decltype(&AndroidRuntimeGetJavaVM)>(
+-            dlsym(RTLD_DEFAULT, "AndroidRuntimeGetJavaVM"));
+-    if (fn == nullptr) return nullptr;
+-    return fn();
+-}
+-
+-bool isThreadAttachedToJVM() {
+-    JNIEnv* env = nullptr;
+-    JavaVM* vm = getJavaVM();
+-    if (vm == nullptr || vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_4) < 0) {
+-        return false;
+-    }
+-    return env != nullptr;
+-}
+-#endif
+ } // namespace
+diff --git a/libs/binder/ProcessState.cpp b/libs/binder/ProcessState.cpp
+index dd4444b9c7..d41afaf52e 100644
+--- a/libs/binder/ProcessState.cpp
++++ b/libs/binder/ProcessState.cpp
+@@ -31,7 +31,9 @@
+ #include "Static.h"
+ #include "Utils.h"
+ #include "binder_module.h"
++#ifdef BINDER_WITH_OBSERVERS
+ #include "observer/BinderObserver.h"
++#endif
+ 
+ #include <errno.h>
+ #include <fcntl.h>
+diff --git a/libs/binder/RpcSession.cpp b/libs/binder/RpcSession.cpp
+index 501b6d6236..04c55ce7f8 100644
+--- a/libs/binder/RpcSession.cpp
++++ b/libs/binder/RpcSession.cpp
+@@ -36,7 +36,6 @@
+ #include "BuildFlags.h"
+ #include "FdTrigger.h"
+ #if defined(__ANDROID__) && !defined(__ANDROID_RECOVERY__)
+-#include "JvmUtils.h"
+ #endif
+ #include "OS.h"
+ #include "RpcSocketAddress.h"
+@@ -365,67 +364,11 @@ RpcSession::PreJoinSetupResult RpcSession::preJoinSetup(
+     };
+ }
+ 
+-namespace {
+-#if !defined(__ANDROID__) || defined(__ANDROID_RECOVERY__)
+-class JavaThreadAttacher {};
+-#else
+-// RAII object for attaching / detaching current thread to JVM if Android Runtime exists. If
+-// Android Runtime doesn't exist, no-op.
+-class JavaThreadAttacher {
+-public:
+-    JavaThreadAttacher() {
+-        // Use dlsym to find androidJavaAttachThread because libandroid_runtime is loaded after
+-        // libbinder.
+-        auto vm = getJavaVM();
+-        if (vm == nullptr) return;
+-
+-        char threadName[16];
+-        if (0 != pthread_getname_np(pthread_self(), threadName, sizeof(threadName))) {
+-            constexpr const char* defaultThreadName = "UnknownRpcSessionThread";
+-            memcpy(threadName, defaultThreadName,
+-                   std::min<size_t>(sizeof(threadName), strlen(defaultThreadName) + 1));
+-        }
+-        LOG_RPC_DETAIL("Attaching current thread %s to JVM", threadName);
+-        JavaVMAttachArgs args;
+-        args.version = JNI_VERSION_1_2;
+-        args.name = threadName;
+-        args.group = nullptr;
+-        JNIEnv* env;
+-
+-        LOG_ALWAYS_FATAL_IF(vm->AttachCurrentThread(&env, &args) != JNI_OK,
+-                            "Cannot attach thread %s to JVM", threadName);
+-        mAttached = true;
+-    }
+-    ~JavaThreadAttacher() {
+-        if (!mAttached) return;
+-        auto vm = getJavaVM();
+-        LOG_ALWAYS_FATAL_IF(vm == nullptr,
+-                            "Unable to detach thread. No JavaVM, but it was present before!");
+-
+-        LOG_RPC_DETAIL("Detaching current thread from JVM");
+-        int ret = vm->DetachCurrentThread();
+-        if (ret == JNI_OK) {
+-            mAttached = false;
+-        } else {
+-            ALOGW("Unable to detach current thread from JVM (%d)", ret);
+-        }
+-    }
+-
+-private:
+-    JavaThreadAttacher(const JavaThreadAttacher&) = delete;
+-    void operator=(const JavaThreadAttacher&) = delete;
+-
+-    bool mAttached = false;
+-};
+-#endif
+-} // namespace
+-
+ void RpcSession::join(sp<RpcSession>&& session, PreJoinSetupResult&& setupResult) {
+     sp<RpcConnection>& connection = setupResult.connection;
+ 
+     if (setupResult.status == OK) {
+         LOG_ALWAYS_FATAL_IF(!connection, "must have connection if setup succeeded");
+-        [[maybe_unused]] JavaThreadAttacher javaThreadAttacher;
+         while (true) {
+             status_t status = session->state()->getAndExecuteCommand(*connection, *session,
+                                                                      RpcState::CommandType::ANY);

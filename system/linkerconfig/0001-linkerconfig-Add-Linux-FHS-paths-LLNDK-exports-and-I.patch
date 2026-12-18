@@ -1,0 +1,129 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 12:16:19 +0300
+Subject: [PATCH] linkerconfig: Add Linux FHS paths, LLNDK exports, and
+ ICU-less build
+
+---
+ Android.bp                           | 18 ++----------------
+ contents/configuration/baseconfig.cc |  5 +++++
+ contents/namespace/system.cc         |  4 ++++
+ contents/namespace/systemdefault.cc  |  5 +++++
+ 4 files changed, 16 insertions(+), 16 deletions(-)
+
+diff --git a/Android.bp b/Android.bp
+index 1459eb5..c5a5fa4 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -27,22 +27,12 @@ cc_defaults {
+     ],
+     defaults: ["libapexutil-deps"],
+     static_libs: [
++        "apex-info-list-tinyxml",
+         "libapexutil",
+         "libprotobuf-cpp-lite",
+         "libtinyxml2",
+         "lib_linker_config_proto_lite",
+     ],
+-    target: {
+-        host: {
+-            static_libs: [
+-                "libicui18n",
+-                "libicuuc",
+-            ],
+-        },
+-        not_windows: {
+-            static_libs: ["libicuuc_stubdata"],
+-        },
+-    },
+     host_supported: true,
+ }
+ 
+@@ -63,7 +53,7 @@ cc_library_static {
+     srcs: [
+         "modules/*.cc",
+     ],
+-    generated_sources: ["apex-info-list-tinyxml"],
++    static_libs: ["apex-info-list-tinyxml"],
+     apex_available: [
+         "//apex_available:platform",
+         "com.android.runtime",
+@@ -118,10 +108,6 @@ cc_binary {
+     srcs: [
+         "main.cc",
+     ],
+-    required: [
+-        // files from /system/etc
+-        "sanitizer.libraries.txt",
+-    ],
+     target: {
+         host: {
+             // Link libc++ and libbase statically on host for convenience(no need to set library paths)
+diff --git a/contents/configuration/baseconfig.cc b/contents/configuration/baseconfig.cc
+index 6204921..fc241ea 100644
+--- a/contents/configuration/baseconfig.cc
++++ b/contents/configuration/baseconfig.cc
+@@ -36,6 +36,11 @@ android::linkerconfig::modules::Configuration CreateBaseConfiguration(
+   std::vector<DirToSection> dirToSection = {
+       {"/system/bin/", "system"},
+       {"/system/xbin/", "system"},
++      {"/usr/bin/", "system"},
++      {"/usr/sbin/", "system"},
++      {"/usr/libexec/", "system"},
++      {"/bin/", "system"},
++      {"/sbin/", "system"},
+       {Var("SYSTEM_EXT") + "/bin/", "system"},
+ 
+       // Processes from the product partition will have a separate section if
+diff --git a/contents/namespace/system.cc b/contents/namespace/system.cc
+index 951f982..9c05bd6 100644
+--- a/contents/namespace/system.cc
++++ b/contents/namespace/system.cc
+@@ -17,6 +17,8 @@
+ // This namespace is where system libs (VNDK and LLNDK libs) are loaded for a
+ // vendor process.
+ 
++#include <android-base/strings.h>
++
+ #include "linkerconfig/common.h"
+ #include "linkerconfig/environment.h"
+ #include "linkerconfig/namespacebuilder.h"
+@@ -29,12 +31,14 @@ namespace contents {
+ Namespace BuildSystemNamespace([[maybe_unused]] const Context& ctx) {
+   Namespace ns("system", /*is_isolated=*/false, /*is_visible=*/false);
+   ns.AddSearchPath("/system/${LIB}");
++  ns.AddSearchPath("/system/${LIB}/bootstrap");
+   ns.AddSearchPath(Var("SYSTEM_EXT") + "/${LIB}");
+ 
+   SetupSystemPermittedPaths(&ns);
+ 
+   ns.AddRequires(ctx.GetSystemRequireLibs());
+   ns.AddProvides(ctx.GetSystemProvideLibs());
++  ns.AddProvides(base::Split(Var("LLNDK_LIBRARIES_VENDOR", ""), ":"));
+   return ns;
+ }
+ }  // namespace contents
+diff --git a/contents/namespace/systemdefault.cc b/contents/namespace/systemdefault.cc
+index 842fd83..27c191f 100644
+--- a/contents/namespace/systemdefault.cc
++++ b/contents/namespace/systemdefault.cc
+@@ -73,6 +73,9 @@ void SetupSystemPermittedPaths(Namespace* ns) {
+       "/mnt/expand",
+       "/apex/com.android.runtime/${LIB}/bionic",
+       "/system/${LIB}/bootstrap",
++      "/usr/lib",
++      "/usr/libexec",
++      "/lib64",
+   };
+ 
+   for (const std::string& path : permitted_paths) {
+@@ -91,7 +94,9 @@ Namespace BuildSystemDefaultNamespace([[maybe_unused]] const Context& ctx) {
+                /*is_visible=*/true);
+ 
+   ns.AddSearchPath("/system/${LIB}");
++  ns.AddSearchPath("/system/${LIB}/bootstrap");
+   ns.AddSearchPath(system_ext + "/${LIB}");
++  ns.AddSearchPath("/usr/lib");
+ 
+   SetupSystemPermittedPaths(&ns);
+ 

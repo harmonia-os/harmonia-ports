@@ -2,30 +2,34 @@
 pkgname=libvintf
 pkgver=17.0.0
 pkgrel=0
-_vintf=552599a073fd71106dabba9e97de11897aaba243    # harmonia-os android_system_libvintf, harmonia-main
+_vintf=df89ad736e14ac375f61d50fa543ae7cd746a140    # AOSP platform/system/libvintf, android-17.0.0_r1
 _gki=968142477afa61c98b9f7a1b9f4cce2d1ed5ca91      # AOSP platform/packages/modules/Gki
-_apex=8fd95b3592555da3403116752b674138eadd9a7e     # harmonia-os android_system_apex, harmonia-main
+_apex=59d83a85755f8d9583c72483625d2bdb5f6e1d5c     # LineageOS android_system_apex, lineage-24.0
 _aidl=9a94664f74536bf28010207fd1804b04c6435e2c     # AOSP platform/system/tools/aidl
 _hidl=5d0e05e6535fea94a674a359102bdd42944714f4     # AOSP platform/system/tools/hidl
 pkgdesc="Android vendor interface (VINTF) library"
-url="https://github.com/harmonia-os/android_system_libvintf"
+url="https://android.googlesource.com/platform/system/libvintf"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="liblog libbase libselinux libtinyxml2 zlib"
 makedepends="liblog libbase libselinux libtinyxml2 zlib"
 options="!check"
 source="
-	libvintf-$_vintf.tar::git+https://github.com/harmonia-os/android_system_libvintf#commit=$_vintf&path=*.cpp,*.h,include
+	libvintf-$_vintf.tar::git+https://android.googlesource.com/platform/system/libvintf#commit=$_vintf&path=*.cpp,*.h,include
 	gki-libkver-$_gki.tar::git+https://android.googlesource.com/platform/packages/modules/Gki#commit=$_gki&path=libkver
-	apex-infolist-$_apex.tar::git+https://github.com/harmonia-os/android_system_apex#commit=$_apex&path=apexd/apex-info-list-cpp
+	apex-infolist-$_apex.tar::git+https://github.com/LineageOS/android_system_apex#commit=$_apex&path=apexd/ApexInfoList.xsd
 	aidl-metadata-$_aidl.tar::git+https://android.googlesource.com/platform/system/tools/aidl#commit=$_aidl&path=metadata/include
 	hidl-metadata-$_hidl.tar::git+https://android.googlesource.com/platform/system/tools/hidl#commit=$_hidl&path=metadata/include
 	meson.build
 	meson_options.txt
+	0001-libvintf-Drop-apexd-aconfig-flag-library.patch
+	apex-0001-apexd-Add-native-apex-info-list-parser.patch
 	"
 builddir="$srcdir/libvintf-$_vintf"
 
 prepare() {
+	patch -p1 -N --no-backup-if-mismatch < "$srcdir"/0001-libvintf-Drop-apexd-aconfig-flag-library.patch
+	patch -d "$srcdir"/apex-infolist-$_apex -p1 -N --no-backup-if-mismatch < "$srcdir"/apex-0001-apexd-Add-native-apex-info-list-parser.patch
 	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
 }
 
@@ -44,11 +48,13 @@ package() {
 }
 
 sha512sums="
-5b102598a1cc27c60f99cc5d1eabcde0c18af55e4db2b37892702aa968af1a279caee7bc252e2b92d181b7c81589332f5fb66d6b9c522a19dde01056d5409aa2  aidl-metadata-9a94664f74536bf28010207fd1804b04c6435e2c.tar
-86cb3e77afc763e9545167f80ec897f8a225e851c0d44372c12ba6cdbb254f843c7b6d525c066e330bd92fa31101f6bd8789cad57ff1948017b6c46acb0a79fa  apex-infolist-8fd95b3592555da3403116752b674138eadd9a7e.tar
+f9741085a9bf4d34ec34fa177bd61fa4b3b3072bd6619c18349160ef230b1702aef8660580c11fc05ceb0914decbf692afeed902fb2cd2d4c24dec0e8f62da26  libvintf-df89ad736e14ac375f61d50fa543ae7cd746a140.tar
 c20f248164df18544f42287b4b4ef5f829e21617eac7771949e6e0572f2348722e6853c5fa18aa319ec183679bcd01150b90ef85b27f0a9e9738f1a9b2094555  gki-libkver-968142477afa61c98b9f7a1b9f4cce2d1ed5ca91.tar
+d1abfad627d6bcfe7ebc635f3e06793f4238638063fc5ee20eb084d9e591d4ec9de6c6fd0b98fcb5d01dda1f0193a1b1d4d812ff405070d32a40c300c0982622  apex-infolist-59d83a85755f8d9583c72483625d2bdb5f6e1d5c.tar
+5b102598a1cc27c60f99cc5d1eabcde0c18af55e4db2b37892702aa968af1a279caee7bc252e2b92d181b7c81589332f5fb66d6b9c522a19dde01056d5409aa2  aidl-metadata-9a94664f74536bf28010207fd1804b04c6435e2c.tar
 ce02ef6c18b0414b6a3844d667b7e568dd53a3e4319f46c64e707701f209e9c9b8243942d99f3bf2ebf300402957116d30d3ad3e64383b5592ee547b852a66a2  hidl-metadata-5d0e05e6535fea94a674a359102bdd42944714f4.tar
-a4122674b41d20c363929ce7bceb046fc228fe2692202ab029b0dcbe03205e2823100543c1586abe885d54a13c71b47c73a23cabd97f608e540f4c84e5e9351e  libvintf-552599a073fd71106dabba9e97de11897aaba243.tar
 cddb74a4af83270d343d34cf5dc7adc89c4585a5fe289f35e4aeb74afb1ca2e5d77240e33fddd100c66d1bd51dc66b6a2db9cb25a07a73ab84123fdbcb813a32  meson.build
 97be8f34e5e20c042452b28db97d42db9e5f56dfc422d81696a4fc4ebe340aa661ef6b2c4a6cc292fff58080a4bafe3fe260f459aa91911e947f8098680f5b9d  meson_options.txt
+fc724c85637bf5c0ec70ecda627c3a5c1d3293eb6144d6c88c444e1f8f6dd92705697a899ae10f5f4450dee80c3f7750d39e537e404f15c414b78c178812dfe5  0001-libvintf-Drop-apexd-aconfig-flag-library.patch
+ed43e9ceec3f9238dde72a4957f3526c5ff9ec0fbabfdcc5813a81827a0532d6de91bca1516ad4ef185d0e983bd329cf24570abb733fc5bc7fdf914b092878cc  apex-0001-apexd-Add-native-apex-info-list-parser.patch
 "

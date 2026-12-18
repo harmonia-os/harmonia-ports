@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 11:28:36 +0300
+Subject: [PATCH 2/2] servicemanager: Allow running when SELinux is disabled
+
+Change-Id: I04b5cbd602273ebaa6ba1fcfb25677ee7d89f108
+---
+ cmds/servicemanager/Access.cpp | 18 ++++++++++++++++--
+ 1 file changed, 16 insertions(+), 2 deletions(-)
+
+diff --git a/cmds/servicemanager/Access.cpp b/cmds/servicemanager/Access.cpp
+index 6e2abf65e2..ab5f8445da 100644
+--- a/cmds/servicemanager/Access.cpp
++++ b/cmds/servicemanager/Access.cpp
+@@ -92,6 +92,10 @@ std::string Access::CallingContext::toDebugString() const {
+ 
+ Access::Access() {
+ #ifdef __ANDROID__
++    if (is_selinux_enabled() <= 0) {
++        mThisProcessContext = nullptr;
++        return;
++    }
+     union selinux_callback cb;
+ 
+     cb.func_audit = auditCallback;
+@@ -107,7 +111,9 @@ Access::Access() {
+ }
+ 
+ Access::~Access() {
+-    freecon(mThisProcessContext);
++    if (mThisProcessContext) {
++        freecon(mThisProcessContext);
++    }
+ }
+ 
+ Access::CallingContext Access::getCallingContext() {
+@@ -120,7 +126,9 @@ Access::CallingContext Access::getCallingContext() {
+     return CallingContext {
+         .debugPid = callingPid,
+         .uid = ipc->getCallingUid(),
+-        .sid = callingSid ? std::string(callingSid) : getPidcon(callingPid),
++        .sid = (is_selinux_enabled() <= 0)
++                   ? std::string()
++                   : (callingSid ? std::string(callingSid) : getPidcon(callingPid)),
+     };
+ #else
+     return CallingContext();
+@@ -142,6 +150,9 @@ bool Access::canList(const CallingContext& ctx) {
+ bool Access::actionAllowed(const CallingContext& sctx, const char* tctx, const char* perm,
+         const std::string& tname) {
+ #ifdef __ANDROID__
++    if (is_selinux_enabled() <= 0) {
++        return true;
++    }
+     const char* tclass = "service_manager";
+ 
+     AuditCallbackData data = {
+@@ -163,6 +174,9 @@ bool Access::actionAllowed(const CallingContext& sctx, const char* tctx, const c
+ 
+ bool Access::actionAllowedFromLookup(const CallingContext& sctx, const std::string& name, const char *perm) {
+ #ifdef __ANDROID__
++    if (is_selinux_enabled() <= 0) {
++        return true;
++    }
+     char *tctx = nullptr;
+     if (selabel_lookup(getSehandle(), &tctx, name.c_str(), SELABEL_CTX_ANDROID_SERVICE) != 0) {
+         LOG(ERROR) << "SELinux: No match for " << name << " in service_contexts.\n";

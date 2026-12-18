@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 12:59:52 +0300
+Subject: [PATCH] libvintf: Drop apexd aconfig flag library
+
+Change-Id: Ia89694ad682954abf210953b3b200ef0af7e6637
+---
+ Apex.cpp | 15 ++++++---------
+ 1 file changed, 6 insertions(+), 9 deletions(-)
+
+diff --git a/Apex.cpp b/Apex.cpp
+index 117e776..46bde8d 100644
+--- a/Apex.cpp
++++ b/Apex.cpp
+@@ -20,7 +20,6 @@
+ #include <android-base/logging.h>
+ #include <android-base/strings.h>
+ #ifdef LIBVINTF_TARGET
+-#include "com_android_apex_flags.h"
+ #endif
+ #include "com_android_apex.h"
+ #include "constants-private.h"
+@@ -40,14 +39,12 @@ constexpr const char* ODM = "ODM";
+ 
+ static bool isApexReady(PropertyFetcher* propertyFetcher) {
+ #ifdef LIBVINTF_TARGET
+-    if constexpr (com::android::apex::flags::mount_before_data()) {
+-        // "APEX ready" here means that the APEXes in the default mount
+-        // namespace are ready to use. If init started with a single mount
+-        // namespace, no need to wait for "APEX ready" because all APEXes are
+-        // activated early.
+-        if (propertyFetcher->getUintProperty("ro.init.mnt_ns.count", 2) == 1) {
+-            return true;
+-        }
++    // "APEX ready" here means that the APEXes in the default mount
++    // namespace are ready to use. If init started with a single mount
++    // namespace, no need to wait for "APEX ready" because all APEXes are
++    // activated early.
++    if (propertyFetcher->getUintProperty("ro.init.mnt_ns.count", 2) == 1) {
++        return true;
+     }
+     return propertyFetcher->getBoolProperty("apex.all.ready", false);
+ #else

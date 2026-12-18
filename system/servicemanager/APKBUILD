@@ -2,21 +2,26 @@
 pkgname=servicemanager
 pkgver=17.0.0
 pkgrel=0
-_native=d4ca78aa950caed41e5656cf65bf9593d4d4710b   # harmonia-os android_frameworks_native, harmonia-main
+_native=2366c0f273df2d37a667e96c1c267d3459bf4568   # LineageOS android_frameworks_native, lineage-24.0
 pkgdesc="Android binder context managers (servicemanager, vndservicemanager)"
-url="https://github.com/harmonia-os/android_frameworks_native"
+url="https://github.com/LineageOS/android_frameworks_native"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="libbinder libvintf libselinux"
 makedepends="libbinder libvintf libselinux"
 options="!check"
 source="
-	native-servicemanager-$_native.tar::git+https://github.com/harmonia-os/android_frameworks_native#commit=$_native&path=cmds/servicemanager
+	native-servicemanager-$_native.tar::git+https://github.com/LineageOS/android_frameworks_native#commit=$_native&path=cmds/servicemanager
 	meson.build
+	0001-libbinder-Remove-JVM-APEX-PCC-and-Perfetto-code-path.patch
+	0002-servicemanager-Allow-running-when-SELinux-is-disable.patch
 	"
 builddir="$srcdir/native-servicemanager-$_native/cmds/servicemanager"
 
 prepare() {
+	for p in 0001-libbinder-Remove-JVM-APEX-PCC-and-Perfetto-code-path.patch 0002-servicemanager-Allow-running-when-SELinux-is-disable.patch; do
+		patch -d "$srcdir"/native-servicemanager-$_native -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
+	done
 	cp "$srcdir"/meson.build .
 	sed -i 's#/system/bin/servicemanager#/usr/bin/servicemanager#' servicemanager.rc
 	sed -i 's#/vendor/bin/vndservicemanager#/usr/bin/vndservicemanager#' vndservicemanager.rc
@@ -32,6 +37,8 @@ package() {
 }
 
 sha512sums="
-ad20be4c81db62fc6981aff570ce0494cb2bc7f0f266e25848f7047ca9cd62aa1a0e10c3102c14fcd7043dc030b6fd29ae93d6df53cd016fdb40ca625a2fcd4f  native-servicemanager-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
+6d5266c01dc023969179d077b022e0ec796a4b332a486212b617b150a9ad4ecb722b85d83fbc6ab55cb064c65bc78d13ff08448e88fab12850474d5fed4da7b2  native-servicemanager-2366c0f273df2d37a667e96c1c267d3459bf4568.tar
 a895704703cc718b72fa4a813503a92de1dc3c622f153c4f057b1d9862ec60652649a40d3b4ccc1c70460c9ca9d7318b24355af75ec330043506e6b9df16d9ec  meson.build
+cfb3494651aa4f7912a3b72f82913d95eb0bd93643fc2f46dedcdfb41dde16686fca3d89c84b99289869008416dcc2d269894e37179a19bbbd75594fbe7d1541  0001-libbinder-Remove-JVM-APEX-PCC-and-Perfetto-code-path.patch
+b472ad881ec66d41e7e1e0e73d8388c7bbb66af630590993f8a99d602fe746d82745ac757c1ec90a66b11bda84bcc6805b98230e53e51b9828c7af0e34ffaed9  0002-servicemanager-Allow-running-when-SELinux-is-disable.patch
 "

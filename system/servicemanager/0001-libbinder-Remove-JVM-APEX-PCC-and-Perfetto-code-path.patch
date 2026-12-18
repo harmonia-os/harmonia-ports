@@ -1,0 +1,340 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 10:40:48 +0300
+Subject: [PATCH 1/2] libbinder: Remove JVM, APEX, PCC and Perfetto code paths
+
+Change-Id: Ibed43c5ec8993f07354788a8d9234e5e6018a773
+---
+ cmds/servicemanager/Android.bp         |  5 --
+ cmds/servicemanager/ServiceManager.cpp | 78 --------------------------
+ cmds/servicemanager/ServiceManager.h   |  9 ---
+ cmds/servicemanager/main.cpp           | 24 --------
+ 4 files changed, 116 deletions(-)
+
+diff --git a/cmds/servicemanager/Android.bp b/cmds/servicemanager/Android.bp
+index e5d7b7456b..19b43ce906 100644
+--- a/cmds/servicemanager/Android.bp
++++ b/cmds/servicemanager/Android.bp
+@@ -29,7 +29,6 @@ cc_defaults {
+         "liblog",
+         "libutils",
+         "libselinux",
+-        "libperfetto_c",
+     ],
+ 
+     target: {
+@@ -51,12 +50,8 @@ cc_defaults {
+         vendor: {
+             exclude_shared_libs: [
+                 "libvintf",
+-                "libperfetto_c",
+             ],
+         },
+-        recovery: {
+-            exclude_shared_libs: ["libperfetto_c"],
+-        },
+     },
+ }
+ 
+diff --git a/cmds/servicemanager/ServiceManager.cpp b/cmds/servicemanager/ServiceManager.cpp
+index 0697c36372..f366e78034 100644
+--- a/cmds/servicemanager/ServiceManager.cpp
++++ b/cmds/servicemanager/ServiceManager.cpp
+@@ -28,12 +28,6 @@
+ #include <cutils/multiuser.h>
+ #include <thread>
+ 
+-#if !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-#include "perfetto/public/protos/trace/android/android_track_event.pzc.h"
+-#include "perfetto/public/te_category_macros.h"
+-#include "perfetto/public/te_macros.h"
+-#endif // !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-
+ #ifndef VENDORSERVICEMANAGER
+ #include <vintf/VintfObject.h>
+ #ifdef __ANDROID_RECOVERY__
+@@ -49,23 +43,6 @@ using ::android::internal::Stability;
+ 
+ namespace android {
+ 
+-#if defined(VENDORSERVICEMANAGER) || defined(__ANDROID_RECOVERY__)
+-#define SM_PERFETTO_TRACE_FUNC(...)
+-#else
+-
+-PERFETTO_TE_CATEGORIES_DEFINE(PERFETTO_SM_CATEGORIES);
+-
+-#define SM_PERFETTO_TRACE_FUNC(...) \
+-    PERFETTO_TE_SCOPED(servicemanager, PERFETTO_TE_SLICE_BEGIN(__func__) __VA_OPT__(, ) __VA_ARGS__)
+-
+-constexpr uint32_t kProtoServiceName =
+-        perfetto_protos_AndroidTrackEvent_binder_service_name_field_number;
+-constexpr uint32_t kProtoInterfaceName =
+-        perfetto_protos_AndroidTrackEvent_binder_interface_name_field_number;
+-constexpr uint32_t kProtoApexName = perfetto_protos_AndroidTrackEvent_apex_name_field_number;
+-
+-#endif // !(defined(VENDORSERVICEMANAGER) || defined(__ANDROID_RECOVERY__))
+-
+ bool is_multiuser_uid_isolated(uid_t uid) {
+     uid_t appid = multiuser_get_app_id(uid);
+     return appid >= AID_ISOLATED_START && appid <= AID_ISOLATED_END;
+@@ -393,36 +370,24 @@ ServiceManager::~ServiceManager() {
+ }
+ 
+ Status ServiceManager::getService(const std::string& name, sp<IBinder>* outBinder) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     *outBinder = tryGetBinder(name, true).service;
+     // returns ok regardless of result for legacy reasons
+     return Status::ok();
+ }
+ 
+ Status ServiceManager::getService2(const std::string& name, os::Service* outService) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     *outService = tryGetService(name, true);
+     // returns ok regardless of result for legacy reasons
+     return Status::ok();
+ }
+ 
+ Status ServiceManager::checkService(const std::string& name, sp<IBinder>* outBinder) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     *outBinder = tryGetBinder(name, false).service;
+     // returns ok regardless of result for legacy reasons
+     return Status::ok();
+ }
+ 
+ Status ServiceManager::checkService2(const std::string& name, os::Service* outService) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     *outService = tryGetService(name, false);
+     // returns ok regardless of result for legacy reasons
+     return Status::ok();
+@@ -448,9 +413,6 @@ os::Service ServiceManager::tryGetService(const std::string& name, bool startIfN
+ 
+ os::ServiceWithMetadata ServiceManager::tryGetBinder(const std::string& name,
+                                                      bool startIfNotFound) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     sp<IBinder> out;
+@@ -492,9 +454,6 @@ os::ServiceWithMetadata ServiceManager::tryGetBinder(const std::string& name,
+ }
+ 
+ bool isValidServiceName(const std::string& name) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     if (name.size() == 0) return false;
+     if (name.size() > 127) return false;
+ 
+@@ -510,9 +469,6 @@ bool isValidServiceName(const std::string& name) {
+ }
+ 
+ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& binder, bool allowIsolated, int32_t dumpPriority) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     if (multiuser_get_app_id(ctx.uid) >= AID_APP) {
+@@ -603,8 +559,6 @@ Status ServiceManager::addService(const std::string& name, const sp<IBinder>& bi
+ }
+ 
+ Status ServiceManager::listServices(int32_t dumpPriority, std::vector<std::string>* outList) {
+-    SM_PERFETTO_TRACE_FUNC();
+-
+     if (!mAccess->canList(mAccess->getCallingContext())) {
+         return Status::fromExceptionCode(Status::EX_SECURITY, "SELinux denied.");
+     }
+@@ -632,9 +586,6 @@ Status ServiceManager::listServices(int32_t dumpPriority, std::vector<std::strin
+ 
+ Status ServiceManager::registerForNotifications(
+         const std::string& name, const sp<IServiceCallback>& callback) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     // TODO(b/338541373): Implement the notification mechanism for services accessed via
+@@ -679,9 +630,6 @@ Status ServiceManager::registerForNotifications(
+ }
+ Status ServiceManager::unregisterForNotifications(
+         const std::string& name, const sp<IServiceCallback>& callback) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     std::optional<std::string> accessorName;
+@@ -706,9 +654,6 @@ Status ServiceManager::unregisterForNotifications(
+ }
+ 
+ Status ServiceManager::isDeclared(const std::string& name, bool* outReturn) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     std::optional<std::string> accessorName;
+@@ -725,9 +670,6 @@ Status ServiceManager::isDeclared(const std::string& name, bool* outReturn) {
+ }
+ 
+ binder::Status ServiceManager::getDeclaredInstances(const std::string& interface, std::vector<std::string>* outReturn) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoInterfaceName, interface.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     std::vector<std::string> allInstances;
+@@ -754,9 +696,6 @@ binder::Status ServiceManager::getDeclaredInstances(const std::string& interface
+ 
+ Status ServiceManager::updatableViaApex(const std::string& name,
+                                         std::optional<std::string>* outReturn) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     std::optional<std::string> _accessorName;
+@@ -774,9 +713,6 @@ Status ServiceManager::updatableViaApex(const std::string& name,
+ 
+ Status ServiceManager::getUpdatableNames([[maybe_unused]] const std::string& apexName,
+                                          std::vector<std::string>* outReturn) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoApexName, apexName.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     std::vector<std::string> apexUpdatableNames;
+@@ -801,9 +737,6 @@ Status ServiceManager::getUpdatableNames([[maybe_unused]] const std::string& ape
+ 
+ Status ServiceManager::getConnectionInfo(const std::string& name,
+                                          std::optional<ConnectionInfo>* outReturn) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     auto ctx = mAccess->getCallingContext();
+ 
+     std::optional<std::string> _accessorName;
+@@ -822,8 +755,6 @@ Status ServiceManager::getConnectionInfo(const std::string& name,
+ void ServiceManager::removeRegistrationCallback(const wp<IBinder>& who,
+                                     ServiceCallbackMap::iterator* it,
+                                     bool* found) {
+-    SM_PERFETTO_TRACE_FUNC();
+-
+     std::vector<RegistrationCallback>& listeners = (*it)->second;
+ 
+     for (auto lit = listeners.begin(); lit != listeners.end();) {
+@@ -843,8 +774,6 @@ void ServiceManager::removeRegistrationCallback(const wp<IBinder>& who,
+ }
+ 
+ void ServiceManager::binderDied(const wp<IBinder>& who) {
+-    SM_PERFETTO_TRACE_FUNC();
+-
+     for (auto it = mNameToService.begin(); it != mNameToService.end();) {
+         if (who == it->second.binder) {
+             // TODO: currently, this entry contains the state also
+@@ -887,9 +816,6 @@ void ServiceManager::tryStartService(const Access::CallingContext& ctx, const st
+ 
+ Status ServiceManager::registerClientCallback(const std::string& name, const sp<IBinder>& service,
+                                               const sp<IClientCallback>& cb) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     if (cb == nullptr) {
+         return Status::fromExceptionCode(Status::EX_NULL_POINTER, "Callback null.");
+     }
+@@ -1063,9 +989,6 @@ void ServiceManager::sendClientCallbackNotifications(const std::string& serviceN
+ }
+ 
+ Status ServiceManager::tryUnregisterService(const std::string& name, const sp<IBinder>& binder) {
+-    SM_PERFETTO_TRACE_FUNC(PERFETTO_TE_PROTO_FIELDS(
+-            PERFETTO_TE_PROTO_FIELD_CSTR(kProtoServiceName, name.c_str())));
+-
+     if (binder == nullptr) {
+         return Status::fromExceptionCode(Status::EX_NULL_POINTER, "Null service.");
+     }
+@@ -1166,7 +1089,6 @@ Status ServiceManager::canFindService(const Access::CallingContext& ctx, const s
+ }
+ 
+ Status ServiceManager::getServiceDebugInfo(std::vector<ServiceDebugInfo>* outReturn) {
+-    SM_PERFETTO_TRACE_FUNC();
+     if (!mAccess->canList(mAccess->getCallingContext())) {
+         return Status::fromExceptionCode(Status::EX_SECURITY, "SELinux denied.");
+     }
+diff --git a/cmds/servicemanager/ServiceManager.h b/cmds/servicemanager/ServiceManager.h
+index 12c82374db..ef1990cb99 100644
+--- a/cmds/servicemanager/ServiceManager.h
++++ b/cmds/servicemanager/ServiceManager.h
+@@ -20,10 +20,6 @@
+ #include <android/os/IClientCallback.h>
+ #include <android/os/IServiceCallback.h>
+ 
+-#if !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-#include "perfetto/public/te_category_macros.h"
+-#endif // !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-
+ #include "Access.h"
+ 
+ namespace android {
+@@ -33,11 +29,6 @@ using os::IClientCallback;
+ using os::IServiceCallback;
+ using os::ServiceDebugInfo;
+ 
+-#if !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-#define PERFETTO_SM_CATEGORIES(C) C(servicemanager, "servicemanager", "Service Manager category")
+-PERFETTO_TE_CATEGORIES_DECLARE(PERFETTO_SM_CATEGORIES);
+-#endif // !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-
+ class ServiceManager : public os::BnServiceManager, public IBinder::DeathRecipient {
+ public:
+     ServiceManager(std::unique_ptr<Access>&& access);
+diff --git a/cmds/servicemanager/main.cpp b/cmds/servicemanager/main.cpp
+index df5a8ed0d1..2d0b74c5a8 100644
+--- a/cmds/servicemanager/main.cpp
++++ b/cmds/servicemanager/main.cpp
+@@ -26,26 +26,6 @@
+ #include "Access.h"
+ #include "ServiceManager.h"
+ 
+-#if !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-
+-#include <perfetto/public/producer.h>
+-#include <perfetto/public/te_category_macros.h>
+-#include <perfetto/public/te_macros.h>
+-#include <perfetto/public/track_event.h>
+-
+-namespace android {
+-
+-static void register_perfetto_te_categories() {
+-    struct PerfettoProducerInitArgs perfetto_args = PERFETTO_PRODUCER_INIT_ARGS_INIT();
+-    perfetto_args.backends = PERFETTO_BACKEND_SYSTEM;
+-    PerfettoProducerInit(perfetto_args);
+-    PerfettoTeInit();
+-    PERFETTO_TE_REGISTER_CATEGORIES(PERFETTO_SM_CATEGORIES);
+-}
+-} // namespace android
+-
+-#endif // !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-
+ using ::android::Access;
+ using ::android::IPCThreadState;
+ using ::android::Looper;
+@@ -152,10 +132,6 @@ int main(int argc, char** argv) {
+ 
+     const char* driver = argc == 2 ? argv[1] : "/dev/binder";
+ 
+-#if !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-    android::register_perfetto_te_categories();
+-#endif // !defined(VENDORSERVICEMANAGER) && !defined(__ANDROID_RECOVERY__)
+-
+     LOG(INFO) << "Starting sm instance on " << driver;
+ 
+     sp<ProcessState> ps = ProcessState::initWithDriver(driver);

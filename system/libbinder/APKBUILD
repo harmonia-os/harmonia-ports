@@ -2,21 +2,26 @@
 pkgname=libbinder
 pkgver=17.0.0
 pkgrel=0
-_native=d4ca78aa950caed41e5656cf65bf9593d4d4710b   # harmonia-os android_frameworks_native, harmonia-main
+_native=2366c0f273df2d37a667e96c1c267d3459bf4568   # LineageOS android_frameworks_native, lineage-24.0
 pkgdesc="Android binder IPC library"
-url="https://github.com/harmonia-os/android_frameworks_native"
+url="https://github.com/LineageOS/android_frameworks_native"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="liblog libbase libcutils libutils libvndksupport"
 makedepends="liblog libbase libcutils libutils libvndksupport"
 options="!check"
 source="
-	native-libbinder-$_native.tar::git+https://github.com/harmonia-os/android_frameworks_native#commit=$_native&path=libs/binder/include,libs/binder/include_private,libs/binder/ndk/include_cpp,libs/binder/aidl,libs/binder/*.cpp,libs/binder/*.h,libs/binder/libbinder.map
+	native-libbinder-$_native.tar::git+https://github.com/LineageOS/android_frameworks_native#commit=$_native&path=libs/binder/include,libs/binder/include_private,libs/binder/ndk/include_cpp,libs/binder/aidl,libs/binder/*.cpp,libs/binder/*.h,libs/binder/libbinder.map
 	meson.build
+	0001-libbinder-Remove-JVM-APEX-PCC-and-Perfetto-code-path.patch
+	0002-libbinder-Drop-aconfig-flag-library.patch
 	"
 builddir="$srcdir/native-libbinder-$_native/libs/binder"
 
 prepare() {
+	for p in 0001-libbinder-Remove-JVM-APEX-PCC-and-Perfetto-code-path.patch 0002-libbinder-Drop-aconfig-flag-library.patch; do
+		patch -d "$srcdir"/native-libbinder-$_native -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
+	done
 	cp "$srcdir"/meson.build .
 	mkdir -p gen/include gen/src
 	for f in ConnectionInfo IClientCallback IServiceCallback IServiceManager \
@@ -36,6 +41,8 @@ package() {
 }
 
 sha512sums="
-695581f7fd8b7541efb0fa68d78789178d16eb330302be2aaa10cba40509667caeab6c998abd5988030bf445bdd6e5a75d0e87583cd550fe0822413beae50aa9  native-libbinder-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
+2526c65af6ca7f6c8bb61d45c7c5227344c0d1ceff160f1975fe6a0ef5162f181a87944243816d1c9dcce1773cdc798572ee266f8e4aae1323a4a51785e0b767  native-libbinder-2366c0f273df2d37a667e96c1c267d3459bf4568.tar
 e5cd94f0c2b8041b677caaedcf07bd9e4962384ada343e06a89bf15ce9c010cbed30e4b22173e06edb469f0b5bc32bc0446ef505d234629c0de8141187213960  meson.build
+751c359d6b9420b64268f7e4c496de5c3f7f49ce405a9fe8e14e6fba44421541f0dd495f75f031b92fa81b49ee955a22a7c5345bbff8091e2982429bf0826c46  0001-libbinder-Remove-JVM-APEX-PCC-and-Perfetto-code-path.patch
+627d79dea1377ad163aa1d720b04e31cbc8d251ca610d3efcc58de14854eeba6b022c8ecd16ae59e283de993aab60c3d384a2cbec91837d8d421731b42520e7f  0002-libbinder-Drop-aconfig-flag-library.patch
 "

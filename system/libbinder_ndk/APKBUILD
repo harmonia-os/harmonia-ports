@@ -2,21 +2,25 @@
 pkgname=libbinder_ndk
 pkgver=17.0.0
 pkgrel=0
-_native=d4ca78aa950caed41e5656cf65bf9593d4d4710b   # harmonia-os android_frameworks_native, harmonia-main
+_native=2366c0f273df2d37a667e96c1c267d3459bf4568   # LineageOS android_frameworks_native, lineage-24.0
 pkgdesc="Android binder NDK library"
-url="https://github.com/harmonia-os/android_frameworks_native"
+url="https://github.com/LineageOS/android_frameworks_native"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="libbinder liblog libutils"
 makedepends="libbinder libbase liblog libutils"
 options="!check"
 source="
-	native-libbinder_ndk-$_native.tar::git+https://github.com/harmonia-os/android_frameworks_native#commit=$_native&path=libs/binder/ndk,libs/binder/include_private,libs/binder/Utils.h,libs/binder/BuildFlags.h
+	native-libbinder_ndk-$_native.tar::git+https://github.com/LineageOS/android_frameworks_native#commit=$_native&path=libs/binder/ndk,libs/binder/include_private,libs/binder/Utils.h,libs/binder/BuildFlags.h
 	meson.build
+	0001-libbinder_ndk-Remove-JVM-and-JNI-dependencies.patch
 	"
 builddir="$srcdir/native-libbinder_ndk-$_native/libs/binder/ndk"
 
 prepare() {
+	for p in 0001-libbinder_ndk-Remove-JVM-and-JNI-dependencies.patch; do
+		patch -d "$srcdir"/native-libbinder_ndk-$_native -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
+	done
 	cp "$srcdir"/meson.build .
 }
 
@@ -30,6 +34,7 @@ package() {
 }
 
 sha512sums="
-ae4576441ffb57e9ae8826a3b6670baef3da50dce89df373ffc0b0f1502af3ed834774cfe7682d40565bff2ec935f133adca0e21fb39144517c0e515c1233268  native-libbinder_ndk-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
+c4951c70f95b27b085ea35391065bfa1a23c471095c85f8d8e81f3ba6d93a5844f68f36f32b4016db245c1ef3a1ed0590c59e7049dcb262f6b281009c2ecdd8f  native-libbinder_ndk-2366c0f273df2d37a667e96c1c267d3459bf4568.tar
 f993bd93f30fc0ec1d347b1cd876a52a199e692667d8cf5379dfd6980d90ba11edae976fe1d56bc1442bb60d993276dc6d36dbc87c3bdbb008049883d36f0ad5  meson.build
+0325e0a82b58cf6f4c98f55ad9aef3bc9df01d64eeb52611e0f4fcb14ec48f61b6b8ff793692ce471e6f2dcb6d5a1b0586b8006c8102f11292c012e717b6ec28  0001-libbinder_ndk-Remove-JVM-and-JNI-dependencies.patch
 "
