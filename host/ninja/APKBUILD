@@ -1,0 +1,16 @@
+pkgname=ninja
+pkgver=1.13.2
+_commit=3441b633c2fe2c494e958780ba0f4227b1327634
+source="ninja-$pkgver.tar::git+https://github.com/ninja-build/ninja#commit=$_commit"
+
+build() {
+	CFLAGS="-O2 ${CXXFLAGS:-}" python3 -I -B configure.py --bootstrap
+}
+
+package() {
+	install -m755 ninja "$HOST_BIN"/ninja
+}
+
+sha512sums="
+fbfed80b95abd2425c00d3fa92dc3b138414c4fcd7d0f452f53fa56329cbac256666f8a1d8ac0781d3dba79001ff7dcba576f44fa639c486f71a4238b234860b  ninja-1.13.2.tar
+"

@@ -1,0 +1,17 @@
+pkgname=cmake
+pkgver=4.5.1
+source="cmake-$pkgver.tar.gz::https://github.com/Kitware/CMake/releases/download/v$pkgver/cmake-$pkgver.tar.gz"
+
+build() {
+	./bootstrap --prefix="$HOST_DIR" --parallel="$(nproc)" --no-system-libs -- \
+		-DCMAKE_BUILD_TYPE=Release -DCMAKE_USE_OPENSSL=OFF -DBUILD_TESTING=OFF
+	make -j"$(nproc)"
+}
+
+package() {
+	make install
+}
+
+sha512sums="
+f1c1eeece7cad3ac92632460528a0d2fb53e3a4cc2c06dfabe9e237c5e337db637463a3418567f4b0a31278f7a65c3a5f0904e2e181a2b3477205444f59e6ee0  cmake-4.5.1.tar.gz
+"

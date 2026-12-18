@@ -1,0 +1,18 @@
+pkgname=meson
+pkgver=1.12.1
+source="meson-$pkgver.tar.gz::https://github.com/mesonbuild/meson/releases/download/$pkgver/meson-$pkgver.tar.gz"
+
+build() {
+	:
+}
+
+package() {
+	rm -rf "$HOST_DIR/meson"
+	cp -a "$builddir" "$HOST_DIR/meson"
+	printf '#!/bin/sh\nexec python3 "%s/meson/meson.py" "$@"\n' "$HOST_DIR" > "$HOST_BIN/meson"
+	chmod +x "$HOST_BIN/meson"
+}
+
+sha512sums="
+64c75f9e4165e35059d560c8bb1e13f61893e391396974bf7b8b229491cd712f81e69d8ccabc55e2b49b1268d957ac8d365c258fce3e2c65c7634d140612da02  meson-1.12.1.tar.gz
+"

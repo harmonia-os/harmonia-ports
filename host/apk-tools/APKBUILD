@@ -1,0 +1,22 @@
+pkgname=apk-tools
+pkgver=2.14.14
+source="apk-tools-v$pkgver.tar.gz::https://gitlab.alpinelinux.org/alpine/apk-tools/-/archive/v$pkgver/apk-tools-v$pkgver.tar.gz"
+builddir="$srcdir/apk-tools-v$pkgver"
+
+_make() {
+	make LUA=no PKG_CONFIG=true scdocs-y="" SBINDIR=/usr/sbin LIBDIR=/usr/lib \
+		OPENSSL_CFLAGS="" OPENSSL_LIBS="-lssl -lcrypto" ZLIB_CFLAGS="" ZLIB_LIBS="-lz" \
+		CC=cc LDFLAGS="-Wl,-rpath,$HOST_DIR/usr/lib" "$@"
+}
+
+build() {
+	_make -j"$(nproc)" compile
+}
+
+package() {
+	_make DESTDIR="$HOST_DIR" install
+}
+
+sha512sums="
+b142470cd58a8002b2c528e45a373deecf61f96f04682991ae778dfbb584d6685fd4c23da577f36caaac51abbd2052b80c3618b62accf198b390096986108813  apk-tools-v2.14.14.tar.gz
+"

@@ -1,0 +1,25 @@
+pkgname=pkgconf
+pkgver=2.3.0
+source="pkgconf-$pkgver.tar.xz::https://distfiles.ariadne.space/pkgconf/pkgconf-$pkgver.tar.xz"
+
+build() {
+	host-meson -Ddefault_library=static -Dtests=disabled . output
+	meson compile -C output
+}
+
+package() {
+	meson install -C output
+	cat > "$HOST_BIN"/pkg-config <<WRAP
+#!/bin/sh
+unset PKG_CONFIG_SYSROOT_DIR
+export PKG_CONFIG_LIBDIR="$HOST_DIR/lib/pkgconfig:$HOST_DIR/share/pkgconfig"
+export PKG_CONFIG_PATH=""
+export PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
+exec "$HOST_BIN/pkgconf" "\$@"
+WRAP
+	chmod +x "$HOST_BIN"/pkg-config
+}
+
+sha512sums="
+869fe0a7a2e06e9da37ff672b991dad60a9a7c9df2c65b78b2aa70dba10920650fb946d5a9c8019ea54a510835acc2eb4244092fa36d0339bd6764ff84e8542c  pkgconf-2.3.0.tar.xz
+"

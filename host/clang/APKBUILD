@@ -1,0 +1,18 @@
+pkgname=clang
+pkgver=r584948b
+_commit=29182889399818f97baa65ea238c80e8117981eb
+source="clang-$pkgver.tar::git+https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86#commit=$_commit&path=clang-$pkgver"
+builddir="$srcdir"
+
+build() {
+	:
+}
+
+package() {
+	rm -rf "$HOST_DIR/clang"
+	mv "$srcdir/clang-$pkgver/clang-$pkgver" "$HOST_DIR/clang"
+}
+
+sha512sums="
+f1556dc757951ad8e96b045139552a1acbd12bf7e18db44fc1853c2bca4f5cf9e37ce53fd67386b968169c5089f970c0eca8287a854dc02b852aff980278561b  clang-r584948b.tar
+"

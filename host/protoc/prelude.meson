@@ -1,0 +1,6 @@
+project('protoc', 'c', 'cpp',
+  version: '33.5',
+  default_options: ['warning_level=0', 'b_asneeded=false'])
+
+add_project_link_arguments('-lpthread', '-ldl', '-lrt', '-lm', language: ['c', 'cpp'])
+

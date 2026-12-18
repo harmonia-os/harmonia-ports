@@ -1,0 +1,20 @@
+pkgname=glib-tools
+pkgver=2.88.4
+source="glib-$pkgver.tar.xz::https://download.gnome.org/sources/glib/2.88/glib-$pkgver.tar.xz"
+builddir="$srcdir/glib-$pkgver"
+
+build() {
+	local t
+	for t in glib-mkenums glib-genmarshal; do
+		sed -e "s|@PYTHON@|/usr/bin/env python3|" -e "s|@VERSION@|$pkgver|" \
+			gobject/$t.in > $t
+	done
+}
+
+package() {
+	install -m755 glib-mkenums glib-genmarshal "$HOST_BIN"/
+}
+
+sha512sums="
+30f9b075d277173e0501978fcc0da2c0096dd3fc19fdc016e7a0497c74483cad5be9618c9d77e9b96a3d6d695c3a3f7230a0869859912fbd2aebc0f73ecd477f  glib-2.88.4.tar.xz
+"

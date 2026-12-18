@@ -1,0 +1,41 @@
+pkgname=protoc
+pkgver=33.5
+_protobuf=db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab
+_abseil=474258796bcf112de75a1f89d022ba80b6d0b746
+_zlib=8731e6760935ad5289fd64c37d28155a0fa289e3
+_aosp=https://android.googlesource.com/platform
+source="
+	protobuf-$_protobuf.tar::git+$_aosp/external/protobuf#commit=$_protobuf&path=src,third_party,upb,upb_generator
+	abseil-cpp-$_abseil.tar::git+$_aosp/external/abseil-cpp#commit=$_abseil&path=absl
+	zlib-$_zlib.tar::git+$_aosp/external/zlib#commit=$_zlib
+	prelude.meson
+	protoc.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/external
+	ln -sfn "$srcdir"/protobuf-$_protobuf "$_tree"/external/protobuf
+	ln -sfn "$srcdir"/abseil-cpp-$_abseil "$_tree"/external/abseil-cpp
+	ln -sfn "$srcdir"/zlib-$_zlib "$_tree"/external/zlib
+	cat "$srcdir"/prelude.meson "$srcdir"/protoc.meson > "$_tree"/meson.build
+}
+
+build() {
+	host-meson "$_tree" output
+	meson compile -C output
+}
+
+package() {
+	meson install -C output
+	ln -sf aprotoc "$HOST_DIR"/bin/protoc
+}
+
+sha512sums="
+a3d74e6f7b4bb74e99bb30aa15426503e28ab6921d8f26bf294494db955da5741d943ba86637d726be844d9fe4c66a0e3293f6d80622799ead509dbe59e813d9  abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
+6f7182fd4c8b8b33ebbdf5c2e0f85f14871b7926fa266c1fddc65f00e17612fd6eb50d4c4c54495cb520d846fcda4216a8fdcfadb6e7a0e40a58324ca216ef65  protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
+c77c82c2c21f4211a774650ad8a70c3d83ecd5bfabd5c37a0b3e92d13706deef7f2e3cf9a9b33305b6911c8e7633ca6938e4c5d0551a2f530ad19ebc9ac8ae42  zlib-8731e6760935ad5289fd64c37d28155a0fa289e3.tar
+3b27177e05ee2f1404777095388655d8e880068c72e3551abf6c25cc36cadc3e35fad1aa9c6a47b9c1c6ca69333d332d42fbdb047cf2de6552213fafdaca3531  prelude.meson
+8137c6751e46125d9afd323670a55457cf1a3bc4b740db0140ca245db60eed894bff29126bc294545022d5abf53d57ce083023e9da68dbba31536a01b929d677  protoc.meson
+"
