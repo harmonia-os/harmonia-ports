@@ -1,6 +1,5 @@
 .build/
 out/
-src-cache/
 *.tar.gz
 *.cpio.gz
 *.img

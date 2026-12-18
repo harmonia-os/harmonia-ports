@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Build a list of vendored Rust crates with plain rustc, in file order.
-
-Each line of the plan names a crate: name, dir, version, edition, kind
-(lib = target rlib, host = host rlib, proc-macro), features, cfgs, deps and
-proc-macro deps ('-' for none). Target crates use --target; host crates and
-proc macros are built for the build machine. Flags follow Soong's Rust rules.
-"""
 import argparse
 import os
 import subprocess
@@ -32,7 +25,6 @@ def main():
     tgt_out = os.path.join(a.out, 'target')
     os.makedirs(host_out, exist_ok=True)
     os.makedirs(tgt_out, exist_ok=True)
-    # RUSTC_BOOTSTRAP lets stable rustc take the -Z flags Soong passes.
     env = dict(os.environ, RUSTC_BOOTSTRAP='1')
 
     built = {}
@@ -47,7 +39,6 @@ def main():
         out = host_out if host else tgt_out
         cmd = [rustc, '--crate-name', name, '--edition', edition, root,
                '--out-dir', out, '-L', 'dependency=' + out,
-               # crates find the proc macros their deps were built with here
                '-L', 'dependency=' + host_out,
                '-C', 'metadata=' + name + '-' + ver,
                '--remap-path-prefix', os.path.abspath(a.src) + '=crates']

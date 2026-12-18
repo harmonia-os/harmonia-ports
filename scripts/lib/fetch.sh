@@ -1,8 +1,4 @@
-# Shared helpers for build-pkg.sh and build-host-pkg.sh.
-# Expects: $source, $sha512sums, $SRCDEST, $srcdir, $WORKDIR, $PKG_DIR.
-
 fetch_verify_unpack() {
-  # Fetch sources (supports Alpine filename::url syntax)
   for entry in $source; do
     if [[ "$entry" == *"::"* ]]; then
       fname="${entry%%::*}"
@@ -12,9 +8,6 @@ fetch_verify_unpack() {
       fname="${entry##*/}"
     fi
     if [[ "$url" == git+* ]]; then
-      # name.tar::git+URL#commit=SHA[&path=dir1,dir2]
-      # Deterministic snapshot: `git archive` of a pinned commit, uncompressed.
-      # Cache key includes the URL hash so different path subsets never collide.
       cfile="$SRCDEST/${fname%.tar}-$(printf '%s' "$url" | sha1sum | cut -c1-10).tar"
       if [ ! -f "$cfile" ]; then
         frag="${url#*#}"; repo="${url%%#*}"; repo="${repo#git+}"
@@ -24,8 +17,7 @@ fetch_verify_unpack() {
         gtmp="$WORKDIR.git"
         rm -rf "$gtmp"; git init -q "$gtmp"
         echo "Fetching $repo@$commit..."
-        git -C "$gtmp" fetch -q --depth 1 "$repo" "$commit"
-        # shellcheck disable=SC2086
+        git -C "$gtmp" fetch -q --depth 1 --filter=blob:none "$repo" "$commit"
         git -C "$gtmp" archive --format=tar --prefix="${fname%.tar}/" "$commit" $paths > "$cfile.tmp"
         rm -rf "$gtmp"
         mv "$cfile.tmp" "$cfile"
@@ -43,13 +35,11 @@ fetch_verify_unpack() {
     fi
   done
 
-  # Verify sha512sums (Alpine abuild style)
   if [ -n "${sha512sums:-}" ]; then
     echo ">>> $pkgname: checking sha512sums"
     (cd "$srcdir" && printf '%s\n' "$sha512sums" | sed '/^[[:space:]]*$/d' | sha512sum -c -)
   fi
 
-  # Unpack source archives
   for entry in $source; do
     fname="${entry%%::*}"
     fname="${fname##*/}"

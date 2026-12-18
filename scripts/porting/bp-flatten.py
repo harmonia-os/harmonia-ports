@@ -1,28 +1,17 @@
 #!/usr/bin/env python3
-"""Flatten an Android.bp cc module for one device target.
-
-Reads Blueprint files, resolves `defaults`, `arch`, `target`, `multilib`,
-`shared`/`static` and `select()` for a single configuration, and prints the
-merged properties as JSON. Used once, by a maintainer, to write a port's
-meson.build; nothing at package build time depends on it or on Soong.
-
-    bp-flatten.py --top TREE --arch x86_64 --link shared \
-        --flag RELEASE_X=true bionic/libc/Android.bp libc
-"""
 import argparse
 import json
 import os
 import re
 import sys
 
-# ---------------------------------------------------------------- parsing
 
 TOKEN = re.compile(r'''
     (?P<ws>\s+|//[^\n]*|/\*.*?\*/)
   | (?P<str>"(?:\\.|[^"\\])*"|`[^`]*`)
   | (?P<num>-?\d+)
   | (?P<ident>[A-Za-z_][A-Za-z0-9_.]*)
-  | (?P<op>\+=|[{}\[\](),:=+])
+  | (?P<op>\+=|[{}\[\](),:=+@])
 ''', re.S | re.X)
 
 
@@ -38,6 +27,15 @@ def tokenize(text):
             continue
         out.append((kind, m.group(kind)))
     return out
+
+
+MISSING_DEFAULTS = set()
+QUIET = False
+
+
+class Bound:
+    def __init__(self, name):
+        self.name = name
 
 
 class Select:
@@ -110,7 +108,7 @@ class Parser:
                 return None
             if val == 'select' and self.peek()[1] == '(':
                 return self.select()
-            if self.peek()[1] == '(':      # condition call, e.g. arch()
+            if self.peek()[1] == '(':
                 return self.call(val)
             return self.vars[val]
         raise SyntaxError("bad atom %s" % (val,))
@@ -152,7 +150,12 @@ class Parser:
             else:
                 pat = [self.atom_pattern()]
             self.take(':')
+            saved = dict(self.vars)
+            for p in pat:
+                if isinstance(p, tuple) and p[0] == '@':
+                    self.vars[p[1]] = Bound(p[1])
             cases.append((pat, self.expr()))
+            self.vars = saved
             if self.peek()[1] == ',':
                 self.take()
         self.take('}')
@@ -163,11 +166,14 @@ class Parser:
 
     def atom_pattern(self):
         kind, val = self.take()
+        if val == 'any' and self.peek()[1] == '@':
+            self.take('@')
+            return ('@', self.take()[1])
         if kind == 'str':
             return json.loads(val)
         if val in ('true', 'false'):
             return val == 'true'
-        return val    # default, any
+        return val
 
     def map(self):
         self.take('{')
@@ -183,7 +189,8 @@ class Parser:
 
 
 def add(a, b):
-    if isinstance(a, Select) or isinstance(b, Select):
+    lazy = lambda v: isinstance(v, (Select, Bound)) or (isinstance(v, tuple) and v and v[0] == '+')
+    if lazy(a) or lazy(b):
         return ('+', a, b)
     if isinstance(a, list):
         return a + b
@@ -196,19 +203,24 @@ def add(a, b):
         return out
     return a + b
 
-# ---------------------------------------------------------------- evaluation
-
 
 class Config:
-    def __init__(self, arch, link, flags):
-        self.arch, self.link, self.flags = arch, link, flags
+    def __init__(self, arch, link, flags, host=False):
+        self.arch, self.link, self.flags, self.host = arch, link, flags, host
+
+    def targets(self):
+        if self.host:
+            return ('host', 'linux', 'glibc', 'linux_glibc', 'not_windows', 'host_linux',
+                    'linux_' + self.arch, 'linux_glibc_' + self.arch)
+        return ('android', 'bionic', 'linux', 'not_windows', 'android_' + self.arch,
+                'linux_' + self.arch)
 
     def cond(self, call):
         name, args = call
         if name == 'arch':
             return self.arch
         if name == 'os':
-            return 'android'
+            return 'linux_glibc' if self.host else 'android'
         if name == 'release_flag':
             return self.flags.get(args[0], None)
         if name == 'soong_config_variable':
@@ -220,12 +232,33 @@ class Config:
         raise ValueError("unknown select condition %s" % name)
 
 
+def bind(v, binds):
+    if isinstance(v, Bound):
+        return binds[v.name]
+    if isinstance(v, list):
+        return [bind(x, binds) for x in v]
+    if isinstance(v, dict):
+        return {k: bind(x, binds) for k, x in v.items()}
+    if isinstance(v, tuple) and v and v[0] == '+':
+        return ('+', bind(v[1], binds), bind(v[2], binds))
+    return v
+
+
 def resolve(v, cfg):
     if isinstance(v, Select):
         got = [cfg.cond(c) for c in v.conds]
         for pat, val in v.cases:
-            if all(p in ('default', 'any') or p == g for p, g in zip(pat, got)):
-                return resolve(val, cfg)
+            binds = {}
+            ok = True
+            for p, g in zip(pat, got):
+                if isinstance(p, tuple) and p[0] == '@':
+                    if g is None:
+                        ok = False
+                    binds[p[1]] = g
+                elif not (p == 'default' or (p == 'any' and g is not None) or p == g):
+                    ok = False
+            if ok:
+                return resolve(bind(val, binds), cfg)
         return None
     if isinstance(v, tuple) and v and v[0] == '+':
         a, b = resolve(v[1], cfg), resolve(v[2], cfg)
@@ -271,8 +304,7 @@ def apply_variants(props, cfg, link):
         if a in props.get('arch', {}):
             merge(out, apply_variants(props['arch'][a], cfg, link))
     tgt = props.get('target', {})
-    for t in ('android', 'bionic', 'linux', 'not_windows', 'android_' + cfg.arch,
-              'linux_' + cfg.arch):
+    for t in cfg.targets():
         if t in tgt:
             merge(out, apply_variants(tgt[t], cfg, link))
     if 'lib64' in props.get('multilib', {}):
@@ -283,7 +315,6 @@ def apply_variants(props, cfg, link):
         v = cfg.flags.get(var)
         if v:
             if not isinstance(v, bool):
-                # value variables: "-DPLATFORM_SDK_VERSION=%d"
                 val = {k: [x.replace('%d', str(v)).replace('%s', str(v)) for x in l]
                        if isinstance(l, list) else l for k, l in val.items()}
             merge(out, apply_variants(val, cfg, link))
@@ -325,7 +356,6 @@ def flatten(top, bpfiles, name, cfg, link):
             if 'name' not in props:
                 continue
             prev = mods.get(props['name'])
-            # Same name for a cc module and its NDK/LLNDK stub: keep the cc one.
             if prev and prev[0].startswith('cc_') and not mtype.startswith('cc_'):
                 continue
             mods[props['name']] = (mtype, os.path.dirname(bp), props)
@@ -337,14 +367,13 @@ def flatten(top, bpfiles, name, cfg, link):
             if dflt in seen:
                 continue
             if dflt not in mods:
-                print("warning: %s: unknown defaults %s" % (n, dflt), file=sys.stderr)
+                MISSING_DEFAULTS.add(dflt)
+                if not QUIET:
+                    print("warning: %s: unknown defaults %s" % (n, dflt), file=sys.stderr)
                 continue
             merge(out, build(dflt, seen + (n,)))
         own = apply_variants(props, cfg, link)
         own.pop('defaults', None)
-        # Make paths top-relative: local paths are relative to the module's
-        # own directory, ':name' refers to a filegroup (expanded) or a
-        # generator (kept as 'gen:name').
         for key in ('srcs', 'exclude_srcs', 'local_include_dirs',
                     'export_include_dirs', 'version_script'):
             if key in own:
@@ -400,7 +429,6 @@ def main():
 
 
 def closure(top, bpfiles, roots, cfg):
-    """Print the static-library closure of `roots` (for porting work)."""
     _, mods = flatten(top, bpfiles, roots[0], cfg, cfg.link)
     seen, order, missing = set(), [], set()
 
