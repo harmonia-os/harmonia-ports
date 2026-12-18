@@ -1,0 +1,16 @@
+Bionic omits legacy wait3(); use POSIX waitpid(-1, status, flags).
+
+--- a/src/jobs.c
++++ b/src/jobs.c
+@@ -1176,7 +1176,11 @@
+ 	do {
+ 		gotsigchld = 0;
+ 		do
++#ifdef __ANDROID__
++			err = waitpid(-1, status, flags);
++#else
+ 			err = wait3(status, flags, NULL);
++#endif
+ 		while (err < 0 && errno == EINTR);
+ 
+ 		if (err || (err = -!block))

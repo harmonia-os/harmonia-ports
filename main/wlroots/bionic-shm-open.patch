@@ -1,0 +1,32 @@
+From: Harmonia OS <dev@harmonia-os>
+Subject: [PATCH] util/shm: implement shm_open/shm_unlink over /tmp tmpfs on Bionic
+
+Bionic libc omits POSIX shm_open()/shm_unlink(). Provide a /tmp tmpfs-backed
+implementation under __ANDROID__ preserving O_CLOEXEC and read-only pair
+semantics required by allocate_shm_file_pair().
+
+--- a/util/shm.c
++++ b/util/shm.c
+@@ -8,6 +8,22 @@
+ #include <wlr/config.h>
+ #include "util/shm.h"
+ 
++#ifdef __ANDROID__
++#include <stdio.h>
++static int bionic_shm_open(const char *name, int oflag, mode_t mode) {
++	char path[256];
++	snprintf(path, sizeof(path), "/tmp/%s", name[0] == '/' ? name + 1 : name);
++	return open(path, oflag | O_CLOEXEC, mode);
++}
++static int bionic_shm_unlink(const char *name) {
++	char path[256];
++	snprintf(path, sizeof(path), "/tmp/%s", name[0] == '/' ? name + 1 : name);
++	return unlink(path);
++}
++#define shm_open bionic_shm_open
++#define shm_unlink bionic_shm_unlink
++#endif
++
+ #define RANDNAME_PATTERN "/wlroots-XXXXXX"
+ 
+ static void randname(char *buf) {

@@ -1,0 +1,24 @@
+pkgname=xkeyboard-config
+pkgver=2.49
+pkgrel=0
+pkgdesc="X keyboard configuration database"
+url="https://www.freedesktop.org/wiki/Software/XKeyboardConfig"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="xkeyboard-config-$pkgver.tar.gz::https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config/-/archive/xkeyboard-config-$pkgver/xkeyboard-config-xkeyboard-config-$pkgver.tar.gz"
+builddir="$srcdir/xkeyboard-config-xkeyboard-config-$pkgver"
+
+build() {
+	abuild-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+	rm -rf "$pkgdir"/usr/share/locale "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+a8dea6b6013850afca5b3052bf78467afc417141cf1c6ed72fb0d90cadd0986177e43f0f3b96570e31d724856e03947533d0654324380b7a00c289b8cd42112d  xkeyboard-config-2.49.tar.gz
+"

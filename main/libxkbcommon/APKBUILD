@@ -1,0 +1,31 @@
+pkgname=libxkbcommon
+pkgver=1.13.3
+pkgrel=0
+pkgdesc="Keyboard handling library"
+url="https://xkbcommon.org/"
+arch="x86_64 aarch64"
+license="MIT"
+depends="xkeyboard-config libxml2 wayland"
+options="!check"
+source="libxkbcommon-$pkgver.tar.gz::https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-$pkgver.tar.gz"
+builddir="$srcdir/libxkbcommon-xkbcommon-$pkgver"
+
+build() {
+	abuild-meson \
+		-Denable-x11=false \
+		-Denable-wayland=true \
+		-Denable-xkbregistry=true \
+		-Denable-docs=false \
+		-Denable-tools=false \
+		-Denable-bash-completion=false \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+e7b17bf1ad7d1ad89df8dc29266c880ea4ae2aa129210c841a137827134547e2cea7034435bfcd8334f102c8042293928a191e91944e0327665b8388bc9556bd  libxkbcommon-1.13.3.tar.gz
+"

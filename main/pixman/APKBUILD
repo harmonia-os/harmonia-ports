@@ -1,0 +1,28 @@
+pkgname=pixman
+pkgver=0.46.4
+pkgrel=0
+pkgdesc="Low-level pixel manipulation library"
+url="https://www.pixman.org/"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="https://www.cairographics.org/releases/pixman-$pkgver.tar.gz"
+
+build() {
+	abuild-meson \
+		-Ddefault_library=shared \
+		-Dlibpng=disabled \
+		-Dgtk=disabled \
+		-Ddemos=disabled \
+		-Dtests=disabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+10ddb88b51f5456c440d77a7b4230600b099e818378a9b55f715bbe5ec3d9f1e9da2124d28a2bd3377f1ab20af87e0ec4fa9dadaa20a2f1f880dd2dc7f27ca6c  pixman-0.46.4.tar.gz
+"

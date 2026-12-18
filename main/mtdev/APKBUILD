@@ -1,0 +1,27 @@
+pkgname=mtdev
+pkgver=1.1.7
+pkgrel=0
+pkgdesc="Multitouch protocol translation library"
+url="https://bitmath.org/code/mtdev/"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="https://bitmath.org/code/mtdev/mtdev-$pkgver.tar.bz2"
+
+build() {
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--libdir=/usr/lib \
+		--disable-static
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+}
+
+sha512sums="
+e6174a38cf67a7f12a3b91e4e27bf74a18d6b40a956950ebb748b0ff87092333daa07e647b26038a5a533f8c48e845d649848e6ba99ea009ab87fd96ed188152  mtdev-1.1.7.tar.bz2
+"

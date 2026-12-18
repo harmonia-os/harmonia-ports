@@ -1,0 +1,29 @@
+pkgname=zlib
+pkgver=1.3.1
+pkgrel=0
+pkgdesc="A compression/decompression Library"
+url="https://zlib.net/"
+arch="x86_64 aarch64"
+license="Zlib"
+options="!check"
+source="https://zlib.net/fossils/zlib-$pkgver.tar.gz"
+
+build() {
+	CHOST="$CHOST" \
+	CFLAGS="$CFLAGS -O3" \
+	LDSHARED="$CC -shared -Wl,-soname,libz.so.1,--version-script,zlib.map,--undefined-version" \
+	./configure \
+		--prefix=/usr \
+		--libdir=/usr/lib \
+		--shared
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	rm -rf "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+580677aad97093829090d4b605ac81c50327e74a6c2de0b85dd2e8525553f3ddde17556ea46f8f007f89e435493c9a20bc997d1ef1c1c2c23274528e3c46b94f  zlib-1.3.1.tar.gz
+"

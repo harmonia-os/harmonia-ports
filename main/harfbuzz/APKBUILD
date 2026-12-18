@@ -1,0 +1,37 @@
+pkgname=harfbuzz
+pkgver=15.2.0
+pkgrel=0
+pkgdesc="Text shaping library"
+url="https://harfbuzz.github.io/"
+arch="x86_64 aarch64"
+license="MIT"
+depends="cairo freetype glib"
+options="!check"
+source="https://github.com/harfbuzz/harfbuzz/releases/download/$pkgver/harfbuzz-$pkgver.tar.xz"
+
+build() {
+	abuild-meson \
+		-Ddefault_library=shared \
+		-Dfreetype=enabled \
+		-Dglib=enabled \
+		-Dcairo=enabled \
+		-Dgraphite=disabled \
+		-Dgraphite2=disabled \
+		-Dicu=disabled \
+		-Dgobject=disabled \
+		-Dintrospection=disabled \
+		-Ddocs=disabled \
+		-Dtests=disabled \
+		-Dbenchmark=disabled \
+		-Dutilities=disabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+8fc95eef4bd90768532f481f0ec9a0a90a7f1fefecb28965ec4f9f1018df0c175403cc7e9fa2ae0626123c8b0193414b4d31f7ce5628cb073b3ee00c780074ff  harfbuzz-15.2.0.tar.xz
+"

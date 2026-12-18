@@ -1,0 +1,31 @@
+pkgname=libffi
+pkgver=3.8.3
+pkgrel=0
+pkgdesc="A portable, high level programming interface to various calling conventions"
+url="https://sourceware.org/libffi/"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="https://github.com/libffi/libffi/releases/download/v$pkgver/libffi-$pkgver.tar.gz"
+
+build() {
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--libdir=/usr/lib \
+		--disable-static \
+		--enable-pax_emutramp \
+		--enable-portable-binary \
+		--disable-exec-static-tramp
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	rm -rf "$pkgdir"/usr/share/info "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+893b89cb647e2b7384fd75261513124b594637e7c9e228e9797cb9dda70f35516b8797e7240ab4d4c27c9dc64243b76bcf2287f34174572a8a9d738f1f4f0cc4  libffi-3.8.3.tar.gz
+"

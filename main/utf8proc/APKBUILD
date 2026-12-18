@@ -1,0 +1,30 @@
+pkgname=utf8proc
+pkgver=2.12.0
+pkgrel=0
+pkgdesc="Clean C library for processing UTF-8 Unicode data"
+url="https://juliastrings.github.io/utf8proc/"
+arch="x86_64 aarch64"
+license="MIT AND Unicode-3.0"
+options="!check"
+source="utf8proc-$pkgver.tar.gz::https://github.com/JuliaStrings/utf8proc/archive/refs/tags/v$pkgver.tar.gz"
+
+build() {
+	cmake -B build -G Ninja \
+		-DCMAKE_SYSTEM_NAME=Linux \
+		-DCMAKE_C_COMPILER="$CC" \
+		-DCMAKE_INSTALL_PREFIX=/usr \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DBUILD_SHARED_LIBS=ON \
+		-DUTF8PROC_INSTALL=ON \
+		-DUTF8PROC_ENABLE_TESTING=OFF
+	cmake --build build
+}
+
+package() {
+	DESTDIR="$pkgdir" cmake --install build
+}
+
+sha512sums="
+364ea5a8a7670dda0a863a1ee774a682b8fc1c6ad69b6fe3458a288af2cbecb4bc3fc0913bd588ec47b987bb106e109e3dbbbd68f1e305b60feeb58e18093725  utf8proc-2.12.0.tar.gz
+"

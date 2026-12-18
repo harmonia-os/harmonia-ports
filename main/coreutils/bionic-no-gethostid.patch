@@ -1,0 +1,16 @@
+Bionic does not provide POSIX gethostid(); single-binary mode still compiles hostid.c.
+
+--- a/src/hostid.c
++++ b/src/hostid.c
+@@ -72,7 +72,11 @@
+       usage (EXIT_FAILURE);
+     }
+ 
++#ifdef __ANDROID__
++  id = 0;
++#else
+   id = gethostid ();
++#endif
+ 
+   /* POSIX says gethostid returns a "32-bit identifier" but is silent
+      whether it's sign-extended.  Turn off any sign-extension.  This

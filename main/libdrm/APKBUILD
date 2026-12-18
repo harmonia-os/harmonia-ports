@@ -1,0 +1,41 @@
+pkgname=libdrm
+pkgver=2.4.134
+pkgrel=0
+pkgdesc="Userspace interface to kernel DRM services"
+url="https://dri.freedesktop.org/"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="https://dri.freedesktop.org/libdrm/libdrm-$pkgver.tar.xz"
+
+build() {
+	local _arch_opts=""
+	case "$CHOST" in
+		aarch64-*) _arch_opts="-Dfreedreno=enabled -Dfreedreno-kgsl=true -Dvc4=enabled -Detnaviv=enabled -Dtegra=enabled" ;;
+	esac
+
+	abuild-meson \
+		-Dintel=disabled \
+		-Dradeon=enabled \
+		-Damdgpu=enabled \
+		-Dnouveau=enabled \
+		-Dvmwgfx=enabled \
+		-Domap=disabled \
+		-Dexynos=disabled \
+		-Dcairo-tests=disabled \
+		-Dman-pages=disabled \
+		-Dvalgrind=disabled \
+		-Dudev=false \
+		-Dtests=false \
+		$_arch_opts \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+ef2abddea59d1e93c83a48de920431b839ab50d6071ef4da3cf126e7d64ba7b235f2e34e1169d49ad9de2937a0a18acd66bb8d324b067239b1136e0ddbe792a1  libdrm-2.4.134.tar.xz
+"

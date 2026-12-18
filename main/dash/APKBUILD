@@ -1,0 +1,38 @@
+pkgname=dash
+pkgver=0.5.12
+pkgrel=0
+pkgdesc="Small and fast POSIX-compliant shell"
+url="http://gondor.apana.org.au/~herbert/dash/"
+arch="x86_64 aarch64"
+license="BSD-3-Clause AND GPL-2.0-or-later"
+options="!check"
+source="http://gondor.apana.org.au/~herbert/dash/files/dash-$pkgver.tar.gz
+	bionic-no-wait3.patch
+	"
+
+build() {
+	CC_FOR_BUILD=cc \
+	ac_cv_func_sigsetmask=no \
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--bindir=/usr/bin \
+		--sysconfdir=/etc \
+		--mandir=/usr/share/man \
+		--localstatedir=/var \
+		--disable-fnmatch \
+		--disable-glob \
+		--disable-lineno
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	ln -sf dash "$pkgdir"/usr/bin/sh
+}
+
+sha512sums="
+13bd262be0089260cbd13530a9cf34690c0abeb2f1920eb5e61be7951b716f9f335b86279d425dbfae56cbd49231a8fdffdff70601a5177da3d543be6fc5eb17  dash-0.5.12.tar.gz
+e86a7559174b77d6e927ed4309b2ce08802d4939cf8797569dd7a83835a570e6e3a20e4d44c28279cdfc3a0a3a5a606c32b2ffd69ea0923aba7abcfe6858145e  bionic-no-wait3.patch
+"

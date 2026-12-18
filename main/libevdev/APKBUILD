@@ -1,0 +1,25 @@
+pkgname=libevdev
+pkgver=1.14.0
+pkgrel=0
+pkgdesc="Kernel evdev device wrapper library"
+url="https://www.freedesktop.org/wiki/Software/libevdev"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="https://www.freedesktop.org/software/libevdev/libevdev-$pkgver.tar.xz"
+
+build() {
+	abuild-meson \
+		-Dtests=disabled \
+		-Ddocumentation=disabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+527a643ec805618f04967c88105347966fc54726edbd884631255eb8f71cd4fdcb661b2051cd724a979372dbc5a7e47c8ab68098fa8cd3fcdd9a5413db7e062c  libevdev-1.14.0.tar.xz
+"

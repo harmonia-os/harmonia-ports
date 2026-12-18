@@ -1,0 +1,29 @@
+pkgname=wayland
+pkgver=1.26.0
+pkgrel=0
+pkgdesc="A computer display server protocol"
+url="https://wayland.freedesktop.org/"
+arch="x86_64 aarch64"
+license="MIT"
+depends="expat libffi libxml2"
+options="!check"
+source="https://gitlab.freedesktop.org/wayland/wayland/-/releases/$pkgver/downloads/wayland-$pkgver.tar.xz"
+
+build() {
+	abuild-meson \
+		-Dlibraries=true \
+		-Dscanner=true \
+		-Ddocumentation=false \
+		-Dtests=false \
+		-Ddtd_validation=true \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+50861b0c40cedec5f31b49ff1e99fc135a299fa4a8e2ff50ff4bac3f42e2f3f7be38271929fd2f6e58d83d5df516f643946ceba7937cc199581487c082c7ec31  wayland-1.26.0.tar.xz
+"

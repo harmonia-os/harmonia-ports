@@ -1,0 +1,31 @@
+pkgname=expat
+pkgver=2.11.0
+pkgrel=0
+pkgdesc="XML Parser library written in C"
+url="https://libexpat.github.io/"
+arch="x86_64 aarch64"
+license="MIT"
+options="!check"
+source="https://github.com/libexpat/libexpat/releases/download/R_${pkgver//./_}/expat-$pkgver.tar.xz"
+
+build() {
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--libdir=/usr/lib \
+		--disable-static \
+		--without-docbook \
+		--without-examples \
+		--without-tests
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	rm -rf "$pkgdir"/usr/share/man "$pkgdir"/usr/share/doc
+}
+
+sha512sums="
+9a820eba2d2fc966d891e60e38c832a1477e16aa2f35c2f0e9cec36b10a70cccbf6b94dd2750b74925b74210543c57acb22b344ce522b7d03bfdadeeacbcca03  expat-2.11.0.tar.xz
+"

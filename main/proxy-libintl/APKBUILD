@@ -1,0 +1,22 @@
+pkgname=proxy-libintl
+pkgver=0.5
+pkgrel=0
+pkgdesc="Trivial minimal libintl implementation for Bionic"
+url="https://github.com/frida/proxy-libintl"
+arch="x86_64 aarch64"
+license="LGPL-2.0-or-later"
+options="!check"
+source="proxy-libintl-$pkgver.tar.gz::https://github.com/frida/proxy-libintl/archive/refs/tags/$pkgver.tar.gz"
+
+build() {
+	abuild-meson -Ddefault_library=shared . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+8d51a6272a1495a604dd5595c8f2a3bdf4c819556ec48ce0b1691122c7dd0e4087da50825582eb24d3f77484edb6337e86f553229663d3f7c49ae8813a663a82  proxy-libintl-0.5.tar.gz
+"

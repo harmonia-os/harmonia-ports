@@ -1,0 +1,38 @@
+pkgname=glib
+pkgver=2.88.4
+pkgrel=0
+pkgdesc="Common C routines used by GTK+ and other libraries"
+url="https://www.gtk.org/"
+arch="x86_64 aarch64"
+license="LGPL-2.1-or-later"
+depends="libffi pcre2 proxy-libintl zlib"
+options="!check"
+source="https://download.gnome.org/sources/glib/${pkgver%.*}/glib-$pkgver.tar.xz"
+
+build() {
+	abuild-meson \
+		-Ddefault_library=shared \
+		-Dman-pages=disabled \
+		-Ddocumentation=false \
+		-Dtests=false \
+		-Dinstalled_tests=false \
+		-Dnls=disabled \
+		-Dselinux=disabled \
+		-Dxattr=false \
+		-Dlibmount=disabled \
+		-Dlibelf=disabled \
+		-Dintrospection=disabled \
+		-Dsysprof=disabled \
+		-Dglib_debug=disabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+	rm -rf "$pkgdir"/usr/share/doc "$pkgdir"/usr/share/man "$pkgdir"/usr/share/bash-completion
+}
+
+sha512sums="
+30f9b075d277173e0501978fcc0da2c0096dd3fc19fdc016e7a0497c74483cad5be9618c9d77e9b96a3d6d695c3a3f7230a0869859912fbd2aebc0f73ecd477f  glib-2.88.4.tar.xz
+"

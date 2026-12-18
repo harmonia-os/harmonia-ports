@@ -1,0 +1,33 @@
+pkgname=pcre2
+pkgver=10.50
+pkgrel=0
+pkgdesc="Perl-compatible regular expression library, version 2"
+url="https://www.pcre.org/"
+arch="x86_64 aarch64"
+license="BSD-3-Clause"
+options="!check"
+source="https://github.com/PCRE2Project/pcre2/releases/download/pcre2-$pkgver/pcre2-$pkgver.tar.gz"
+
+build() {
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--libdir=/usr/lib \
+		--disable-static \
+		--enable-pcre2-8 \
+		--enable-pcre2-16 \
+		--enable-pcre2-32 \
+		--enable-jit \
+		--disable-pcre2grep-callout
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	rm -rf "$pkgdir"/usr/share/doc "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+b2b6035a3bc0b26ed0b9c85fce7aaaebf0bc7b507d2f075532ff113c7831e48442c4ee11579ee28df0f166af34351bba1125a7ce98f3f5421f8d82f606182e1d  pcre2-10.50.tar.gz
+"

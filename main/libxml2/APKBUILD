@@ -1,0 +1,33 @@
+pkgname=libxml2
+pkgver=2.15.4
+pkgrel=0
+pkgdesc="XML parsing library, version 2"
+url="https://gitlab.gnome.org/GNOME/libxml2/-/wikis/home"
+arch="x86_64 aarch64"
+license="MIT"
+depends="zlib"
+options="!check"
+source="https://download.gnome.org/sources/libxml2/${pkgver%.*}/libxml2-$pkgver.tar.xz"
+
+build() {
+	abuild-meson \
+		-Ddefault_library=shared \
+		-Ddocs=disabled \
+		-Dpython=disabled \
+		-Diconv=disabled \
+		-Dicu=disabled \
+		-Dreadline=disabled \
+		-Dhistory=disabled \
+		-Dzlib=enabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+	rm -rf "$pkgdir"/usr/share/doc "$pkgdir"/usr/share/gtk-doc "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+e162ed16ad6fb6c6ef1c40c6bed66a5f76db177fc24410cc261c9ddc6b19e9b003315db67f67cbcadaf08e546f0672de87bf6f297014af50fe544a781647f584  libxml2-2.15.4.tar.xz
+"

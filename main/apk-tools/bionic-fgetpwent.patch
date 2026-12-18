@@ -1,0 +1,66 @@
+From: Harmonia OS <dev@harmonia-os>
+Subject: [PATCH] io: provide fgetpwent/fgetgrent fallback for Bionic
+
+Bionic libc does not implement fgetpwent()/fgetgrent(). Provide minimal
+POSIX parsers for root-relative etc/passwd and etc/group entries so
+apk_resolve_uid() and apk_resolve_gid() work natively on Bionic.
+
+--- a/src/io.c
++++ b/src/io.c
+@@ -1130,6 +1130,56 @@
+ 	return f;
+ }
+ 
++#ifdef __ANDROID__
++static struct passwd *bionic_fgetpwent(FILE *f)
++{
++	static char line[1024];
++	static struct passwd pw;
++
++	while (fgets(line, sizeof(line), f)) {
++		char *p1 = strchr(line, ':');
++		if (!p1) continue;
++		*p1++ = '\0';
++		char *p2 = strchr(p1, ':');
++		if (!p2) continue;
++		p2++;
++		char *end = NULL;
++		unsigned long id = strtoul(p2, &end, 10);
++		if (end == p2) continue;
++		memset(&pw, 0, sizeof(pw));
++		pw.pw_name = line;
++		pw.pw_uid = (uid_t)id;
++		return &pw;
++	}
++	return NULL;
++}
++
++static struct group *bionic_fgetgrent(FILE *f)
++{
++	static char line[1024];
++	static struct group gr;
++
++	while (fgets(line, sizeof(line), f)) {
++		char *p1 = strchr(line, ':');
++		if (!p1) continue;
++		*p1++ = '\0';
++		char *p2 = strchr(p1, ':');
++		if (!p2) continue;
++		p2++;
++		char *end = NULL;
++		unsigned long id = strtoul(p2, &end, 10);
++		if (end == p2) continue;
++		memset(&gr, 0, sizeof(gr));
++		gr.gr_name = line;
++		gr.gr_gid = (gid_t)id;
++		return &gr;
++	}
++	return NULL;
++}
++#define fgetpwent bionic_fgetpwent
++#define fgetgrent bionic_fgetgrent
++#endif
++
+ uid_t apk_resolve_uid(struct apk_id_cache *idc, apk_blob_t username, uid_t default_uid)
+ {
+ #ifdef HAVE_FGETPWENT_R

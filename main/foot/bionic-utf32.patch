@@ -1,0 +1,16 @@
+From: Harmonia OS <dev@harmonia-os>
+Subject: [PATCH] char32: allow Bionic (Android) wchar_t as UTF-32
+
+Bionic defines 32-bit UTF-32 wchar_t but does not predefine __STDC_ISO_10646__.
+
+--- a/char32.c
++++ b/char32.c
+@@ -34,7 +34,7 @@
+ #if !defined(__STDC_UTF_32__) || !__STDC_UTF_32__
+  #error "char32_t does not use UTF-32"
+ #endif
+-#if (!defined(__STDC_ISO_10646__) || !__STDC_ISO_10646__) && !defined(__FreeBSD__) && !defined(__OpenBSD__)
++#if (!defined(__STDC_ISO_10646__) || !__STDC_ISO_10646__) && !defined(__FreeBSD__) && !defined(__OpenBSD__) && !defined(__ANDROID__)
+  #error "wchar_t does not use UTF-32"
+ #endif
+ 

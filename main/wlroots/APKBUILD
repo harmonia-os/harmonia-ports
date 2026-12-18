@@ -1,0 +1,38 @@
+pkgname=wlroots
+pkgver=0.20.3
+pkgrel=0
+pkgdesc="Modular Wayland compositor library"
+url="https://gitlab.freedesktop.org/wlroots/wlroots"
+arch="x86_64 aarch64"
+license="MIT"
+depends="hwdata libdisplay-info libdrm libinput libudev-zero libxkbcommon pixman seatd wayland wayland-protocols"
+options="!check"
+source="https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/$pkgver/downloads/wlroots-$pkgver.tar.gz
+	bionic-shm-open.patch
+	"
+
+build() {
+	abuild-meson \
+		-Dwerror=false \
+		-Ddefault_library=shared \
+		-Dbackends=drm,libinput \
+		-Drenderers= \
+		-Dallocators= \
+		-Dsession=enabled \
+		-Dxwayland=disabled \
+		-Dxcb-errors=disabled \
+		-Dcolor-management=disabled \
+		-Dlibliftoff=disabled \
+		-Dexamples=false \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+098f2466dd38dbf20b0c27f07fb2302a1835b2b3d90186c140ac728002e9dd9df35e6139cd3be28f3d3d7d77216d39a8384ffb2285c77a1ed4c5707fcb452dd8  wlroots-0.20.3.tar.gz
+a38cbb1eda1404c5528a09207744e9cff967160e5dbbb23878a7535fe61fefa153a87494dffc28fe36b74b975a19bb144d03f11c4faba2866d5c6c3fd29712b2  bionic-shm-open.patch
+"

@@ -1,0 +1,46 @@
+pkgname=coreutils
+pkgver=9.5
+pkgrel=0
+pkgdesc="The basic file, shell and text manipulation utilities"
+url="https://www.gnu.org/software/coreutils/"
+arch="x86_64 aarch64"
+license="GPL-3.0-or-later"
+options="!check"
+source="https://ftp.gnu.org/gnu/coreutils/coreutils-$pkgver.tar.xz
+	bionic-no-gethostid.patch
+	"
+
+build() {
+	FORCE_UNSAFE_CONFIGURE=1 \
+	ac_cv_func_malloc_0_nonnull=yes \
+	ac_cv_func_calloc_0_nonnull=yes \
+	ac_cv_func_realloc_0_nonnull=yes \
+	gl_cv_func_working_mkstemp=yes \
+	gl_cv_func_working_utimes=yes \
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--bindir=/usr/bin \
+		--libexecdir=/usr/libexec \
+		--sysconfdir=/etc \
+		--enable-single-binary=symlinks \
+		--disable-nls \
+		--disable-acl \
+		--disable-xattr \
+		--disable-libcap \
+		--without-selinux \
+		--without-openssl \
+		--enable-no-install-program=hostid,stdbuf,pinky,users,who,uptime
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	rm -rf "$pkgdir"/usr/share/info "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+2ca0deac4dc10a80fd0c6fd131252e99d457fd03b7bd626a6bc74fe5a0529c0a3d48ce1f5da1d3b3a7a150a1ce44f0fbb6b68a6ac543dfd5baa3e71f5d65401c  coreutils-9.5.tar.xz
+7d3454e2c56149d4cd629ecd6b6c2f7dad4d591aeff0334cbd9e3df481549b3bdf55eb07cdbbe91667b39ea5ecbd0b362539339481f62eff4abffbd460718970  bionic-no-gethostid.patch
+"

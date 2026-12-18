@@ -1,0 +1,30 @@
+pkgname=swaybg
+pkgver=1.2.2
+pkgrel=0
+pkgdesc="Wallpaper tool for Wayland compositors"
+url="https://github.com/swaywm/swaybg"
+arch="x86_64 aarch64"
+license="MIT"
+depends="cairo wayland wayland-protocols"
+options="!check"
+source="https://github.com/swaywm/swaybg/releases/download/v$pkgver/swaybg-$pkgver.tar.gz
+	bionic-shm-open.patch
+	"
+
+build() {
+	abuild-meson \
+		-Dwerror=false \
+		-Dgdk-pixbuf=disabled \
+		-Dman-pages=disabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+90a86d3b25329f26346462d43926ad56efa0e39632197eafdfdf2e23827820c9eb5a5e328ccba0424bf235ca5454bac38b056a8ac8a226c3ba7ad0a8766cb699  swaybg-1.2.2.tar.gz
+713e88cd3bb29a8a63968a2db583e8286bb4b5cbe3eb71d0b0850f632357a7d18f727c20330bd2d3fd80d44e7bf0f9977a364756f2cddead5ca304e2460c2456  bionic-shm-open.patch
+"

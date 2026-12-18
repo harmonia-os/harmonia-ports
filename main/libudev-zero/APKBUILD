@@ -1,0 +1,22 @@
+pkgname=libudev-zero
+pkgver=1.0.5
+pkgrel=0
+pkgdesc="Daemonless replacement for libudev (works with Android ueventd)"
+url="https://github.com/illiliti/libudev-zero"
+arch="x86_64 aarch64"
+license="ISC"
+provides="libudev"
+options="!check"
+source="libudev-zero-$pkgver.tar.gz::https://github.com/illiliti/libudev-zero/archive/refs/tags/$pkgver.tar.gz"
+
+build() {
+	make -j"$(nproc)" PREFIX=/usr CC="$CC" AR="$AR" CFLAGS="$CFLAGS -D_GNU_SOURCE" LDFLAGS="$LDFLAGS"
+}
+
+package() {
+	make PREFIX=/usr DESTDIR="$pkgdir" CC="$CC" AR="$AR" install
+}
+
+sha512sums="
+f20a923cb04351ef9e02313ea3b94e261e01d3607bc1c4c626cb40593b2d60b0e59e017f394786bf9b068c8c4870ee26b50eb56aed60aa828f7629078e9d4fa2  libudev-zero-1.0.5.tar.gz
+"

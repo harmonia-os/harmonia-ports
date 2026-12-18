@@ -1,0 +1,23 @@
+pkgname=libdisplay-info
+pkgver=0.3.0
+pkgrel=0
+pkgdesc="EDID and DisplayID library"
+url="https://gitlab.freedesktop.org/emersion/libdisplay-info"
+arch="x86_64 aarch64"
+license="MIT"
+depends="hwdata"
+options="!check"
+source="https://gitlab.freedesktop.org/emersion/libdisplay-info/-/releases/$pkgver/downloads/libdisplay-info-$pkgver.tar.xz"
+
+build() {
+	abuild-meson -Ddefault_library=shared . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+3266633d75ccd345dda5a8aad75f310e55a77654b48f17a247b35e18060b6db1047a69083cd286b43ec893125a36c4c43659af8f74a04da3278eea9fdd91efe9  libdisplay-info-0.3.0.tar.xz
+"

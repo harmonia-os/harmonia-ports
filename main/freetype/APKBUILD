@@ -1,0 +1,31 @@
+pkgname=freetype
+pkgver=2.14.3
+pkgrel=0
+pkgdesc="TrueType font rendering library"
+url="https://freetype.org/"
+arch="x86_64 aarch64"
+license="FTL OR GPL-2.0-or-later"
+depends="zlib libpng"
+options="!check"
+source="https://download.savannah.gnu.org/releases/freetype/freetype-$pkgver.tar.xz"
+
+build() {
+	abuild-meson \
+		-Ddefault_library=shared \
+		-Dzlib=enabled \
+		-Dpng=enabled \
+		-Dbrotli=disabled \
+		-Dbzip2=disabled \
+		-Dharfbuzz=disabled \
+		-Dtests=disabled \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+}
+
+sha512sums="
+43de86ea70b4b47f6efaae67f3440f65a24ffac29dc6d11203a9764e4f1a749ce1ba7645acd23525220b3ba12ddad8687b962b9f1254e2c0a86070854e85d5a0  freetype-2.14.3.tar.xz
+"

@@ -1,0 +1,31 @@
+pkgname=libpng
+pkgver=1.6.47
+pkgrel=0
+pkgdesc="Portable Network Graphics library"
+url="http://www.libpng.org"
+arch="x86_64 aarch64"
+license="Libpng"
+depends="zlib"
+options="!check"
+source="https://download.sourceforge.net/libpng/libpng-$pkgver.tar.xz"
+
+build() {
+	./configure \
+		--build="$CBUILD" \
+		--host="$CHOST" \
+		--prefix=/usr \
+		--libdir=/usr/lib \
+		--disable-static \
+		--disable-tests \
+		--disable-tools
+	make -j"$(nproc)"
+}
+
+package() {
+	make DESTDIR="$pkgdir" install
+	rm -rf "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+932578dedd7916e2c502d8d11eef845e15733e84062510ba246b027d5467efe786725ff3dd22b9a33ff6a052c8dab3da3b45cb737a00caed43b6598c2bd8122b  libpng-1.6.47.tar.xz
+"

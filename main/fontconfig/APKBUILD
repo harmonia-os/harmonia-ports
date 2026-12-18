@@ -1,0 +1,31 @@
+pkgname=fontconfig
+pkgver=2.18.4
+pkgrel=0
+pkgdesc="Library for configuring and customizing font access"
+url="https://www.freedesktop.org/wiki/Software/fontconfig"
+arch="x86_64 aarch64"
+license="MIT"
+depends="expat freetype"
+options="!check"
+source="fontconfig-$pkgver.tar.gz::https://gitlab.freedesktop.org/fontconfig/fontconfig/-/archive/$pkgver/fontconfig-$pkgver.tar.gz"
+
+build() {
+	abuild-meson \
+		-Ddefault_library=shared \
+		-Ddoc=disabled \
+		-Dnls=disabled \
+		-Dtests=disabled \
+		-Dcache-build=disabled \
+		-Dxml-backend=expat \
+		. output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install --no-rebuild -C output
+	rm -rf "$pkgdir"/usr/share/doc "$pkgdir"/usr/share/man
+}
+
+sha512sums="
+27862c59fafeb6dc3bed6587ebecc459a59ac6edff9e7a32047d619b2df707bef321d835a89557bd37703b0eb1e804a1ec681b83603a719d756f91f8ec08beae  fontconfig-2.18.4.tar.gz
+"

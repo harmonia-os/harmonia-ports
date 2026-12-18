@@ -1,0 +1,23 @@
+From: Harmonia OS <dev@harmonia-os>
+Subject: [PATCH] seatd: fall back to non-VT seat on CONFIG_VT=n kernels (GKI)
+
+Stock Android GKI kernels disable CONFIG_VT, so /dev/tty0 fails with ENXIO.
+Automatically fall back to a non-VT virtual seat when tty0 is unavailable.
+
+--- a/seatd/seat.c
++++ b/seatd/seat.c
+@@ -37,6 +37,14 @@
+ 		return NULL;
+ 	}
+ 	linked_list_init(&seat->clients);
++	if (vt_bound) {
++		int tty0fd = terminal_open(0);
++		if (tty0fd == -1 && (errno == ENOENT || errno == ENXIO || errno == ENODEV)) {
++			vt_bound = false;
++		} else if (tty0fd >= 0) {
++			close(tty0fd);
++		}
++	}
+ 	seat->vt_bound = vt_bound;
+ 	seat->seat_name = strdup(seat_name);
+ 	seat->cur_vt = 0;

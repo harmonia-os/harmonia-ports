@@ -1,0 +1,28 @@
+From: Harmonia OS <dev@harmonia-os>
+Subject: [PATCH] pool-buffer: implement shm_open/shm_unlink over /tmp on Bionic
+
+--- a/pool-buffer.c
++++ b/pool-buffer.c
+@@ -11,6 +11,22 @@
+ #include <wayland-client.h>
+ #include "pool-buffer.h"
+ 
++#ifdef __ANDROID__
++#include <stdio.h>
++static int bionic_shm_open(const char *name, int oflag, mode_t mode) {
++	char path[256];
++	snprintf(path, sizeof(path), "/tmp/%s", name[0] == '/' ? name + 1 : name);
++	return open(path, oflag | O_CLOEXEC, mode);
++}
++static int bionic_shm_unlink(const char *name) {
++	char path[256];
++	snprintf(path, sizeof(path), "/tmp/%s", name[0] == '/' ? name + 1 : name);
++	return unlink(path);
++}
++#define shm_open bionic_shm_open
++#define shm_unlink bionic_shm_unlink
++#endif
++
+ static int anonymous_shm_open(void) {
+ 	int retries = 100;
+ 
