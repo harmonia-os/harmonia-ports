@@ -10,3 +10,4 @@ libcxx_isystem = ['-isystem', clangdir / 'android_libc++' / 'platform' / arch / 
   '-isystem', clangdir / 'include' / 'c++' / 'v1']
 add_project_arguments('-I' + meson.current_source_dir() / 'aconfig', language: ['c', 'cpp'])
 add_project_arguments('-I' + meson.current_build_dir(), language: ['c', 'cpp'])
+bssl_inject_hash = [find_program('python3'), '-I', '-B', get_option('bssl_inject_hash')]

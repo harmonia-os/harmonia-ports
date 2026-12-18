@@ -337,6 +337,7 @@ class Gen:
         return var
 
     uses_aidl = False
+    uses_bssl_hash = False
     uses_sysprop = False
     emitted = set()
     externals = set()
@@ -598,12 +599,23 @@ class Gen:
                     self.externals.add(d)
             self.static_lib_body(var + '_objs', name + '_objs', m, [])
             ldflags = [a for x in m.get('ldflags', []) for a in x.split()]
-            out = name
+            inject = m.get('inject_bssl_hash') or any(
+                self.flat(d, 'static').get('inject_bssl_hash') for d in deps
+                if d in self.mods and self.mods[d][0].startswith('cc_') and d not in self.sysroot_libs)
+            out = name + '.unhashed' if inject else name
             self.out.append('%s = executable(%s,\n  objects: %s_objs.extract_all_objects(recursive: true),\n'
-                            '  link_with: [%s],\n  link_args: [%s],\n  install: true)\n' % (
+                            '  link_with: [%s],\n  link_args: [%s],\n  install: %s)\n' % (
                 var, q(out), var, ', '.join(static),
                 ', '.join(self.static_link_args(name, m) + [q(a) for a in ldflags] + link +
-                          ([] if self.cfg.host or name in self.mixed else ["'-lc++demangle'"]))))
+                          ([] if self.cfg.host or name in self.mixed else ["'-lc++demangle'"])),
+                'false' if inject else 'true'))
+            if inject:
+                self.uses_bssl_hash = True
+                self.out.append("%s_hashed = custom_target(%s,\n  input: %s,\n  output: %s,\n"
+                                "  command: [bssl_inject_hash, '@INPUT@', '@OUTPUT@'],\n"
+                                "  build_by_default: true,\n"
+                                "  install: true, install_dir: get_option('bindir'))\n" % (
+                    var, q(name), var, q(name)))
             return var
         static = [v for v in (self.static(x) for x in
                               m.get('whole_static_libs', []) + m.get('static_libs', [])) if v]
