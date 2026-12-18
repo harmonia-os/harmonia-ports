@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 17:01:28 +0300
+Subject: [PATCH 4/5] init: Read genfs labels version without the Rust FFI
+ library
+
+Change-Id: Id2c7b67bc9fcbcec95420de2353363561d03a046
+---
+ init/Android.bp  | 1 -
+ init/selinux.cpp | 8 ++++++--
+ 2 files changed, 6 insertions(+), 3 deletions(-)
+
+diff --git a/init/Android.bp b/init/Android.bp
+index 3139d41a5..aaf5725f2 100644
+--- a/init/Android.bp
++++ b/init/Android.bp
+@@ -187,7 +187,6 @@ libinit_cc_defaults {
+         "libprotobuf-cpp-lite",
+         "libpropertyinfoserializer",
+         "libpropertyinfoparser",
+-        "libgenfslabelsversion.ffi",
+     ],
+     shared_libs: [
+         "libbase",
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+index f680cfd70..d675601ec 100644
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -72,7 +72,6 @@
+ #include <fs_avb/fs_avb.h>
+ #include <fs_mgr.h>
+ #include <fs_mgr_overlayfs.h>
+-#include <genfslabelsversion.h>
+ #include <selinux/android.h>
+ 
+ #include "block_dev_initializer.h"
+@@ -327,7 +326,12 @@ bool OpenSplitPolicy(PolicyFile* policy_file) {
+ 
+     std::vector<std::string> genfs_cil_files;
+ 
+-    int vendor_genfs_version = get_genfs_labels_version();
++    int vendor_genfs_version = 202404;
++    if (std::string genfs_version;
++        android::base::ReadFileToString("/vendor/etc/selinux/genfs_labels_version.txt",
++                                        &genfs_version)) {
++        android::base::ParseInt(android::base::Trim(genfs_version), &vendor_genfs_version);
++    }
+     std::string genfs_cil_file =
+             std::format("/system/etc/selinux/plat_sepolicy_genfs_{}.cil", vendor_genfs_version);
+     if (access(genfs_cil_file.c_str(), F_OK) != 0) {

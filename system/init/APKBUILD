@@ -1,0 +1,181 @@
+pkgname=init
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Android init and ueventd, statically linked"
+url="https://github.com/LineageOS/android_system_core"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+makedepends="bionic libcxx zlib"
+options="!check"
+
+_bionic=ff3bb041547924ac1a7504e4b3bd3ea18169ca2f
+_bootable_recovery=1cdebe4061372e9abb5dc738002ad6c707f7c534
+_external_abseil_cpp=474258796bcf112de75a1f89d022ba80b6d0b746
+_external_avb=01ecfc9c3df4fbe3e785185742f3313252e70a18
+_external_boringssl=0cd1f6a94b670e6b61af95a06e71e690ae8e3262
+_external_e2fsprogs=347a1592a840e193b9c52674227d72c9c3cc1a69
+_external_fec=90857deb7973c0ca24c79b9c1809fc9667f32c4f
+_external_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed
+_external_jsoncpp=97cca484243e0dadc1da054e63823a5ce7478e54
+_external_libcap=9a2ead0b5a377a75849cb0656aa553b5452a7080
+_external_lzma=ff4977aa409384e7622a53230323981a785e621d
+_external_pcre=0198d28487954eb6dff5e2d086b3a635a4aa6e26
+_external_protobuf=db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab
+_external_selinux=fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4
+_external_tinyxml2=33ba115074c80a720826efffab1937d5b355c3b8
+_external_zstd=1bfdf8aef6bdec0e817c1f75aeaf382db22de668
+_system_apex=59d83a85755f8d9583c72483625d2bdb5f6e1d5c
+_system_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_system_extras=378b92d7f4511cb3f23a34fecc694b9704530374
+_system_fs_fs_mgr=b1dd5c6ccee0aa3019020925204ed72942a822be
+_system_gsid=149781788b5d394624fbc2747e63a1c29f35e81e
+_system_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
+_system_libprocinfo=b58259e79c58deb1132e11d74ea90a2dc441d84f
+_system_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
+_system_tools_mkbootimg=4a27dd13adf9846e12d585d6fe99a375ebb58396
+_system_unwinding=31327c70da147fdc069598c4a5fd075aea8d3312
+source="
+	bionic-$_bionic.tar::git+https://github.com/LineageOS/android_bionic#commit=$_bionic&path=libc,libdl,linker
+	bootable-recovery-$_bootable_recovery.tar::git+https://github.com/LineageOS/android_bootable_recovery#commit=$_bootable_recovery&path=bootloader_message
+	external-abseil-cpp-$_external_abseil_cpp.tar::git+https://android.googlesource.com/platform/external/abseil-cpp#commit=$_external_abseil_cpp
+	external-avb-$_external_avb.tar::git+https://github.com/LineageOS/android_external_avb#commit=$_external_avb
+	external-boringssl-$_external_boringssl.tar::git+https://android.googlesource.com/platform/external/boringssl#commit=$_external_boringssl
+	external-e2fsprogs-$_external_e2fsprogs.tar::git+https://github.com/LineageOS/android_external_e2fsprogs#commit=$_external_e2fsprogs
+	external-fec-$_external_fec.tar::git+https://android.googlesource.com/platform/external/fec#commit=$_external_fec
+	external-fmtlib-$_external_fmtlib.tar::git+https://android.googlesource.com/platform/external/fmtlib#commit=$_external_fmtlib
+	external-jsoncpp-$_external_jsoncpp.tar::git+https://android.googlesource.com/platform/external/jsoncpp#commit=$_external_jsoncpp
+	external-libcap-$_external_libcap.tar::git+https://android.googlesource.com/platform/external/libcap#commit=$_external_libcap
+	external-lzma-$_external_lzma.tar::git+https://android.googlesource.com/platform/external/lzma#commit=$_external_lzma
+	external-pcre-$_external_pcre.tar::git+https://android.googlesource.com/platform/external/pcre#commit=$_external_pcre
+	external-protobuf-$_external_protobuf.tar::git+https://android.googlesource.com/platform/external/protobuf#commit=$_external_protobuf
+	external-selinux-$_external_selinux.tar::git+https://github.com/LineageOS/android_external_selinux#commit=$_external_selinux&path=libselinux
+	external-tinyxml2-$_external_tinyxml2.tar::git+https://android.googlesource.com/platform/external/tinyxml2#commit=$_external_tinyxml2
+	external-zstd-$_external_zstd.tar::git+https://github.com/LineageOS/android_external_zstd#commit=$_external_zstd
+	system-apex-$_system_apex.tar::git+https://github.com/LineageOS/android_system_apex#commit=$_system_apex&path=apexd
+	system-core-$_system_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_system_core&path=debuggerd/Android.bp,include,init,libcrypto_utils,libcutils,libmodprobe,libpackagelistparser,libprocessgroup,libsparse,libsystem,libutils,libvendorsupport,libvndksupport,property_service
+	system-extras-$_system_extras.tar::git+https://github.com/LineageOS/android_system_extras#commit=$_system_extras&path=ext4_utils,libfec,libfscrypt
+	system-fs-fs_mgr-$_system_fs_fs_mgr.tar::git+https://github.com/LineageOS/android_system_fs_fs_mgr#commit=$_system_fs_fs_mgr
+	system-gsid-$_system_gsid.tar::git+https://github.com/LineageOS/android_system_gsid#commit=$_system_gsid
+	system-libbase-$_system_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_system_libbase
+	system-libprocinfo-$_system_libprocinfo.tar::git+https://android.googlesource.com/platform/system/libprocinfo#commit=$_system_libprocinfo
+	system-logging-$_system_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_system_logging&path=liblog,logwrapper
+	system-tools-mkbootimg-$_system_tools_mkbootimg.tar::git+https://android.googlesource.com/platform/system/tools/mkbootimg#commit=$_system_tools_mkbootimg
+	system-unwinding-$_system_unwinding.tar::git+https://android.googlesource.com/platform/system/unwinding#commit=$_system_unwinding&path=libunwindstack
+	0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch
+	0002-init-Allow-services-when-SELinux-is-disabled.patch
+	0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch
+	0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch
+	0005-init-Drop-AVF-and-microdroid-support.patch
+	0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch
+	unwinding-0001-no-dexfile.patch
+	unwinding-0002-no-rust-demangle.patch
+	apexd-no-jdk.patch
+	aconfig/com_android_init_flags.h
+	aconfig/com_android_ueventd_flags.h
+	aconfig/com_android_apex_flags.h
+	aconfig/com_android_libdm.h
+	aconfig/com_android_core_libprocessgroup_flags.h
+	prelude.meson
+	init-x86_64.meson
+	init-aarch64.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/system/fs "$_tree"/system/tools "$_tree"/bootable "$_tree"/external
+	mkdir -p "$_tree"
+	ln -sfn "$srcdir"/bionic-$_bionic "$_tree"/bionic
+	ln -sfn "$srcdir"/bootable-recovery-$_bootable_recovery "$_tree"/bootable/recovery
+	ln -sfn "$srcdir"/external-abseil-cpp-$_external_abseil_cpp "$_tree"/external/abseil-cpp
+	ln -sfn "$srcdir"/external-avb-$_external_avb "$_tree"/external/avb
+	ln -sfn "$srcdir"/external-boringssl-$_external_boringssl "$_tree"/external/boringssl
+	ln -sfn "$srcdir"/external-e2fsprogs-$_external_e2fsprogs "$_tree"/external/e2fsprogs
+	ln -sfn "$srcdir"/external-fec-$_external_fec "$_tree"/external/fec
+	ln -sfn "$srcdir"/external-fmtlib-$_external_fmtlib "$_tree"/external/fmtlib
+	ln -sfn "$srcdir"/external-jsoncpp-$_external_jsoncpp "$_tree"/external/jsoncpp
+	ln -sfn "$srcdir"/external-libcap-$_external_libcap "$_tree"/external/libcap
+	ln -sfn "$srcdir"/external-lzma-$_external_lzma "$_tree"/external/lzma
+	ln -sfn "$srcdir"/external-pcre-$_external_pcre "$_tree"/external/pcre
+	ln -sfn "$srcdir"/external-protobuf-$_external_protobuf "$_tree"/external/protobuf
+	ln -sfn "$srcdir"/external-selinux-$_external_selinux "$_tree"/external/selinux
+	ln -sfn "$srcdir"/external-tinyxml2-$_external_tinyxml2 "$_tree"/external/tinyxml2
+	ln -sfn "$srcdir"/external-zstd-$_external_zstd "$_tree"/external/zstd
+	ln -sfn "$srcdir"/system-apex-$_system_apex "$_tree"/system/apex
+	ln -sfn "$srcdir"/system-core-$_system_core "$_tree"/system/core
+	ln -sfn "$srcdir"/system-extras-$_system_extras "$_tree"/system/extras
+	ln -sfn "$srcdir"/system-fs-fs_mgr-$_system_fs_fs_mgr "$_tree"/system/fs/fs_mgr
+	ln -sfn "$srcdir"/system-gsid-$_system_gsid "$_tree"/system/gsid
+	ln -sfn "$srcdir"/system-libbase-$_system_libbase "$_tree"/system/libbase
+	ln -sfn "$srcdir"/system-libprocinfo-$_system_libprocinfo "$_tree"/system/libprocinfo
+	ln -sfn "$srcdir"/system-logging-$_system_logging "$_tree"/system/logging
+	ln -sfn "$srcdir"/system-tools-mkbootimg-$_system_tools_mkbootimg "$_tree"/system/tools/mkbootimg
+	ln -sfn "$srcdir"/system-unwinding-$_system_unwinding "$_tree"/system/unwinding
+	for p in 0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch 0002-init-Allow-services-when-SELinux-is-disabled.patch 0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch 0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch 0005-init-Drop-AVF-and-microdroid-support.patch 0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch; do
+		patch -d "$srcdir"/system-core-$_system_core -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
+	done
+	for p in unwinding-0001-no-dexfile.patch unwinding-0002-no-rust-demangle.patch; do
+		patch -d "$srcdir"/system-unwinding-$_system_unwinding -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
+	done
+	patch -d "$srcdir"/system-apex-$_system_apex -p1 -N --no-backup-if-mismatch < "$srcdir"/apexd-no-jdk.patch
+	mkdir -p "$_tree"/aconfig
+	cp "$srcdir"/com_android_*.h "$_tree"/aconfig/
+	cat "$srcdir"/prelude.meson "$srcdir"/init-$CARCH.meson > "$_tree"/meson.build
+}
+
+build() {
+	android-meson "$_tree" output
+	meson compile -C output init_first_stage init_second_stage
+}
+
+package() {
+	install -Dm755 output/init_second_stage "$pkgdir"/system/bin/init
+	install -Dm755 output/init_first_stage "$pkgdir"/init
+	ln -s init "$pkgdir"/system/bin/ueventd
+}
+
+sha512sums="
+3a5d4d1fee0f55cec7c5ba9449a48511a1fb224e3582536a0b46f45506f6c27b6bb6794c4d5127a2b438c1b5f2d561d25df32e5a090ea4a47b6928d3c37cddf6  bionic-ff3bb041547924ac1a7504e4b3bd3ea18169ca2f.tar
+2837e78087cb3b6369ee1e22e08d1262e2ff9c9c8705473c4e2325679af735fca3e8fcdea0ba8d87061226c8706f7316be2278774b42723709e81e55d6d96f00  bootable-recovery-1cdebe4061372e9abb5dc738002ad6c707f7c534.tar
+84017e3474814db528c63f7392bb9939fa62d0bb6593bda5a842708c8540bb723a5a9b8865d33b50c98d2b2a997dc58e2a0c30a1a45d5d743c7f6d3b8ba0429b  external-abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
+704c855be36860006f2b921124d4642f8e67caa691a4b8a2bfa667f1ec208eb56b0d5a96d13411c76f9da7e85ed2eed29b97d7605332c09d918c39552a9ce2c9  external-avb-01ecfc9c3df4fbe3e785185742f3313252e70a18.tar
+6d7a760add08ec6455c37a931585ceef092134a89a3f5f5abeec1c152447b20388484f08834af4747a95459a6bf548c2d83f0c0451ea0f65756f7ce32c2b58ac  external-boringssl-0cd1f6a94b670e6b61af95a06e71e690ae8e3262.tar
+fe23ccab45e068427dfb74ed171cd1e479c79e1a8034ec64b8dd0a0a6b36418a09004c2c718d9345f62bc200078715b9da16e8f8b1ce00dda0975c3994d5995c  external-e2fsprogs-347a1592a840e193b9c52674227d72c9c3cc1a69.tar
+6e4c764b1732945f9c86dea5bde1e07de91413c76848d09df0b8d3c2e41e1e918221d374429cda4988ee5741cf3d6709a60d960cb5ac5dff030f57bf36a89146  external-fec-90857deb7973c0ca24c79b9c1809fc9667f32c4f.tar
+558be8bcb57c21378aa944b56007c4f1d7341affa04026f2d0aeba9c64c2865e4f58fcac6abcdd16f551ba53e09f0f5b319ee987bcbbc3cd15ad0297d6bfe833  external-fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+273fcd22cfa5ab3f510cdb6a5f116e319a8f66bfa1380d301392c98a6e61deb4fb0d1a6da015fb8686d258ff22e1152cb7a8519d2fb85e08e8547df9b05dd414  external-jsoncpp-97cca484243e0dadc1da054e63823a5ce7478e54.tar
+55d4df755eaaa478a4aa002d60c2a844f4f0f5ebe7916532a3fbac2eeef4f7793b0cb4868b1c7ec601362ada1ec066c6db0842d417f2cd9e27bf0bad77378a6d  external-libcap-9a2ead0b5a377a75849cb0656aa553b5452a7080.tar
+9d4428790bc6cd02c475a8a60c8fbe67677e80c67011d7b9ff10bba9b331d3e179be9b0a439cacb2229a125b52a0310293cda989fa0f72709c0c1d2bc097ade0  external-lzma-ff4977aa409384e7622a53230323981a785e621d.tar
+0ecee698df2c72e21ed8ab1504828cdf5a068f8910034ff3b9648ea6e7bf1fe29a7500f1732501eacec686f7a38893b9d0ba5c48df248256ea9f205291031ef0  external-pcre-0198d28487954eb6dff5e2d086b3a635a4aa6e26.tar
+6ca60637e55cd1177268cbc6d786c7e192e6c13074fd08ad3d8fc6e8e7d4493caf6aeebbad11201ecc005eebaef5a12451b22ad4dbec261e38fe58e6dc510cb9  external-protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
+6b4399e999d14a83f1f3147ad88a294ff740d332342d4466497860768d50b2565f282c70c1eda0f6497cb45740c86b756b1812a4f2f472499ece241ad6b91f53  external-selinux-fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4.tar
+2f05e67cb06f27dc2eca59dc675d7c6353614817321f73f43ce6ed2ec505080bdda73f32dc50a0bac9c7381bf15d2233b574bd855bbd6436dadc7b57b7fab750  external-tinyxml2-33ba115074c80a720826efffab1937d5b355c3b8.tar
+9d33db35fbd734647f381de62cc1869ce574dd26e55f91060ab3db981d06cdf2bd70b6cf9946d9689bf37eaa36e7757df76ea3522ad35031834f68693e51a6a4  external-zstd-1bfdf8aef6bdec0e817c1f75aeaf382db22de668.tar
+088952cbf8c5d16e3704ad4119d263e8e17c44b8a17a8a3d559299c16de32548e19cf362a17b3d17057afe801d23196503d968d1591c200bf931e3af511b84d1  system-apex-59d83a85755f8d9583c72483625d2bdb5f6e1d5c.tar
+06dbed58f0bb6cf6fd0461fc00b6edf118e9be254aa7759f2ee6ff26de7b8a260341dae4eebc669d52eda2ac54e869080bc81c623f5ca4b4409e66c8c4448603  system-core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+82d4d7e43f345715970f53527636b2052d4befa43177ac15caf21ccdb44d35dc1c377856836a717bade42c141bb769a80388ef6ae75b93a98c9b538a500b1ff0  system-extras-378b92d7f4511cb3f23a34fecc694b9704530374.tar
+5cc3799bdb01ac5bb1390edb011afd30ad3fb60eaeb943d862e3d4647e8df1a4d493bdf8bc1b8e8119adc7cae79500fa608005015bed68002e7832eb7b3b75d2  system-fs-fs_mgr-b1dd5c6ccee0aa3019020925204ed72942a822be.tar
+619fc39c52d2e1376c1e5c43d115bca0d4ff96a3596cbb9e536c51f57a7e7fc13f4398308173185cacfad9d912cf547017d5357f1c1930abbaf5b11346543fab  system-gsid-149781788b5d394624fbc2747e63a1c29f35e81e.tar
+a19bcbf88bdb77149047fac4aeb954137beb2c8cedd68588a9a2fdbe7ba7cf8d5ad1ddbdade6b6629cd5b078fdd8f05fbf42615d342e2c2febbb48f6611db5ac  system-libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+8ee492f0c648b6868741c85ef7bd1161905d5c4bb8dd6c493fea25cedcc5cda539dddbdee6f7cd07e84b8c879a0d9dab67666c10b8b392ad687e9470de7cfb7d  system-libprocinfo-b58259e79c58deb1132e11d74ea90a2dc441d84f.tar
+ecec61037edcc08bdea82232e094163d80c08beef2747ffcf1d53299de2f1673e2d10d599eb4377598178f0cd0ef20a084b39cae3651ab95b12e759ba2935440  system-logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+07d9a0e98ec807576be78c8f259428ae612bce1b3ecb865550e64ddc1f243ebe1a3888ef6bb4e28963a98a7d0025afed0df4cafda7a105fa8c0257f2ec682182  system-tools-mkbootimg-4a27dd13adf9846e12d585d6fe99a375ebb58396.tar
+4ae10c8d3ea1ed126ce2bad7e9ed30628c2cf22099b9cb659ab8c45a3c78e31c390ec00f0bbf5550a77f80a7e0e8527fea055a7695fa4eb7a75b8636245bb315  system-unwinding-31327c70da147fdc069598c4a5fd075aea8d3312.tar
+f6e7f3f1933e521a0372aef36a31736e3ab1ea40692d876bec2f76386709c187eb9fb02ad88bf70ad52483c71a9f2af67854d4a4550414663b70e664762628ea  0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch
+1718fd750678eb26e406d277115f09ff0e4d6a7ca9fda12f12ae63c92690f5d450fc1a2024b00aade0278d86ca317118001350a3a076d9164a2f692578826e64  0002-init-Allow-services-when-SELinux-is-disabled.patch
+fa5c316af3adf6be3fe17c262e8905919f3de5a09e3889d84019bc530857818573fce6aede8c43674b9064485f1ef3aa7094ebf5bd0f90a133eac89cdb5df66b  0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch
+f8b30d8085eb03ccdd1da80be764169b0621ef34c06eefa1833516e0c8a14d7d7f3bd2b15012c7c07a6869730732ab45e956ead5a1954a91ec195f1e9a05b7cd  0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch
+30400a52089b3fed0a9884ff0089bdcac69a9df25bf045c560a8ef9851d3fb2fa407d92bb88861127c38bfeff551d2cb8d36d8f7cce69bd59bdc6feced943778  0005-init-Drop-AVF-and-microdroid-support.patch
+9cceffa403728f3110257bff434fd31b38cfd4174d318b5ca55979e6b0b92c1ba6a1fdedd3da8dbb1eff881fb12961371cf9a29189c7c6493f996b9fc415fa5d  0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch
+1b29b295a6caa4b93039d3ea259302a6869db0af4c70594f3f82d5bfc087f31f2c699f436a009c501c2c1545fd4bbfb185f4dbc45af8e7072ccb1fbb6e2515c6  unwinding-0001-no-dexfile.patch
+ef4214665c4de6b37f333e13c8ae7d95f72ec40824dc2a01c4e55845a1203e9cfd959775997b4997822a54ed8829fcef50ddb507773a6e22f2c57bbc2fdbdd1f  unwinding-0002-no-rust-demangle.patch
+8c2b906bc719b2ec44bf3c1bdeead0b0ac3dbda9fd2f46796728ed44f812e8a70df8179df07935db272240a06367c86b6b979a08a61f4d37cecf4afe0d06667e  apexd-no-jdk.patch
+2829a099c7c3067228fd7e0e201d4fcd787988212747d22648ae8723c95c9dc50fcb0a830b452c1fc4e7c6eb66098d8494be7572cc535a9323df0f8b9a3c8030  com_android_init_flags.h
+a7e33269ea181d4cf5a10b1fd2ec21490610fbea5c3d488e0296fc1a6906af31cf810486a5d3a9133a876bc448ad870180e4410f4739544f7d1361dc155400fd  com_android_ueventd_flags.h
+d90856074fd22858ec6abd0562de1934033c84506ff69b8b1f780499e155160ab757add6de1c43d7cb997d7415e5ef98b7867adf9b55daeefb69f7304c6ef479  com_android_apex_flags.h
+f2e7c37a1a788d6ed08e337f743493f9b32adf77222e9cd0765baa0806aeca7c58b7ad06eae89efb84f05709ecc435929685f3f9cd415ed662be1da1cdf054a1  com_android_libdm.h
+46763815a9e25baa2be9b374b656f9d83b20b0d3f45baba919e6e17a819afaf794a4139e30649660fcc0adea4c4e9abf39da992cfa63b4a8681b228db3037b54  com_android_core_libprocessgroup_flags.h
+e06dac1a68ef084251235baa70c62047dbc5535f98a5ae92c00c4c3858f7e1fbfeea6f1320336e5135650e752130259a491a68d5ed7dc5710aeb591402e01b30  prelude.meson
+915ec9030009c5b86f5ce21cb2f16b74e6e7372aa253e2e1a786b9a3c09d1c22ff8b02700e7c5e240ced5f4813c0a4362398db1f9051be22d757f14a387da1d0  init-x86_64.meson
+726b7f1ae121805cd7fafbe15da84befca2586c7c35e207ff3c233341f01b0fc6afd8e5ad390055279f87d11c60fba4f1ff7b9d7157e362686a446376e85ebc9  init-aarch64.meson
+"

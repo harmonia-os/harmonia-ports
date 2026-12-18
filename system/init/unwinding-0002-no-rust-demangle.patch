@@ -1,0 +1,74 @@
+diff --git a/libunwindstack/Android.bp b/libunwindstack/Android.bp
+index 220403f..c17f4ac 100644
+--- a/libunwindstack/Android.bp
++++ b/libunwindstack/Android.bp
+@@ -130,7 +130,6 @@ cc_defaults {
+     ],
+ 
+     whole_static_libs: [
+-        "librustc_demangle_static",
+         "libzstd",
+     ],
+ 
+@@ -154,7 +153,6 @@ cc_library {
+     double_loadable: true,
+     defaults: [
+         "libunwindstack_defaults",
+-        "rust_static_std", // for rustc_demangle_static
+     ],
+     srcs: [
+         "LogAndroid.cpp",
+@@ -212,14 +210,12 @@ cc_library_static {
+     name: "libunwindstack_demangle",
+     defaults: [
+         "libunwindstack_flags",
+-        "rust_static_std", // for rustc_demangle_static
+     ],
+     vendor_available: true,
+ 
+     srcs: ["Demangle.cpp"],
+ 
+     whole_static_libs: [
+-        "librustc_demangle_static",
+     ],
+ 
+     export_include_dirs: ["include"],
+@@ -238,7 +234,6 @@ cc_library_static {
+     name: "libunwindstack_stdout_log",
+     defaults: [
+         "libunwindstack_defaults",
+-        "rust_static_std", // for rustc_demangle_static
+     ],
+     srcs: [
+         "LogStdout.cpp",
+@@ -264,7 +259,6 @@ cc_library_static {
+     vendor_ramdisk_available: true,
+     defaults: [
+         "libunwindstack_defaults",
+-        "rust_static_std", // for rustc_demangle_static
+     ],
+     srcs: ["LogAndroid.cpp"],
+ 
+diff --git a/libunwindstack/Demangle.cpp b/libunwindstack/Demangle.cpp
+index 29b58b4..e56db39 100644
+--- a/libunwindstack/Demangle.cpp
++++ b/libunwindstack/Demangle.cpp
+@@ -19,8 +19,6 @@
+ 
+ #include <string>
+ 
+-#include <rustc_demangle.h>
+-
+ #include <unwindstack/Demangle.h>
+ 
+ namespace unwindstack {
+@@ -34,9 +32,6 @@ static std::string Demangle(const char* name, size_t length) {
+   if (name[1] == 'Z') {
+     // Try to demangle C++ name.
+     demangled_str = abi::__cxa_demangle(name, nullptr, nullptr, nullptr);
+-  } else if (name[1] == 'R') {
+-    // Try to demangle rust name.
+-    demangled_str = rustc_demangle(name, nullptr, nullptr, nullptr);
+   }
+ 
+   if (demangled_str == nullptr) {

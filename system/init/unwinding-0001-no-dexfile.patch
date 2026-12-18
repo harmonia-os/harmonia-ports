@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 10:41:43 +0300
+Subject: [PATCH] libunwindstack: Disable ART dexfile unwinding
+
+Change-Id: Ia9cef56fa8a00936e31c523173bce1a3baf013bc
+---
+ libunwindstack/Android.bp | 30 ------------------------------
+ 1 file changed, 30 deletions(-)
+
+diff --git a/libunwindstack/Android.bp b/libunwindstack/Android.bp
+index ed7a1c2..220403f 100644
+--- a/libunwindstack/Android.bp
++++ b/libunwindstack/Android.bp
+@@ -157,54 +157,27 @@ cc_library {
+         "rust_static_std", // for rustc_demangle_static
+     ],
+     srcs: [
+-        "DexFile.cpp",
+         "LogAndroid.cpp",
+     ],
+-    cflags: ["-DDEXFILE_SUPPORT"],
+-    static_libs: ["libdexfile_support"],
+ 
+     target: {
+         vendor: {
+             cflags: ["-UDEXFILE_SUPPORT"],
+-            exclude_srcs: ["DexFile.cpp"],
+-            exclude_static_libs: ["libdexfile_support"],
+-            exclude_runtime_libs: ["libdexfile"],
+         },
+         product: {
+             cflags: ["-UDEXFILE_SUPPORT"],
+-            exclude_srcs: ["DexFile.cpp"],
+-            exclude_static_libs: ["libdexfile_support"],
+-            exclude_runtime_libs: ["libdexfile"],
+         },
+         recovery: {
+             cflags: ["-UDEXFILE_SUPPORT"],
+-            exclude_srcs: ["DexFile.cpp"],
+-            exclude_static_libs: ["libdexfile_support"],
+-            exclude_runtime_libs: ["libdexfile"],
+         },
+         vendor_ramdisk: {
+             cflags: ["-UDEXFILE_SUPPORT"],
+-            exclude_srcs: ["DexFile.cpp"],
+-            exclude_static_libs: ["libdexfile_support"],
+-            exclude_runtime_libs: ["libdexfile"],
+         },
+         ramdisk: {
+             cflags: ["-UDEXFILE_SUPPORT"],
+-            exclude_srcs: ["DexFile.cpp"],
+-            exclude_static_libs: ["libdexfile_support"],
+-            exclude_runtime_libs: ["libdexfile"],
+         },
+         native_bridge: {
+             cflags: ["-UDEXFILE_SUPPORT"],
+-            exclude_srcs: ["DexFile.cpp"],
+-            exclude_static_libs: ["libdexfile_support"],
+-            exclude_runtime_libs: ["libdexfile"],
+-        },
+-        android: {
+-            runtime_libs: ["libdexfile"], // libdexfile_support dependency
+-        },
+-        linux: {
+-            runtime_libs: ["libdexfile"], // libdexfile_support dependency
+         },
+     },
+ 
+@@ -274,10 +247,7 @@ cc_library_static {
+         android: {
+             srcs: [
+                 "AndroidLogStdout.cpp",
+-                "DexFile.cpp",
+             ],
+-            cflags: ["-DDEXFILE_SUPPORT"],
+-            whole_static_libs: ["libdexfile_support"],
+         },
+     },
+     whole_static_libs: [

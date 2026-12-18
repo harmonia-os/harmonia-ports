@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 17:49:39 +0300
+Subject: [PATCH] libprocessgroup: Drop duplicate CgroupDescriptor definitions
+
+Change-Id: Ic99a9d156ebd48cfa21314a7f71af27d1a13486f
+---
+ libprocessgroup/setup/cgroup_map_write.cpp | 19 -------------------
+ 1 file changed, 19 deletions(-)
+
+diff --git a/libprocessgroup/setup/cgroup_map_write.cpp b/libprocessgroup/setup/cgroup_map_write.cpp
+index 0b26e9568..1ad3a645e 100644
+--- a/libprocessgroup/setup/cgroup_map_write.cpp
++++ b/libprocessgroup/setup/cgroup_map_write.cpp
+@@ -234,25 +234,6 @@ static bool SetupCgroup(const CgroupDescriptor&) {
+ 
+ #endif
+ 
+-CgroupDescriptor::CgroupDescriptor(uint32_t version, const std::string& name,
+-                                   const std::string& path, mode_t mode, const std::string& uid,
+-                                   const std::string& gid, uint32_t flags,
+-                                   uint32_t max_activation_depth)
+-    : controller_(version, flags, name, path, max_activation_depth),
+-      mode_(mode),
+-      uid_(uid),
+-      gid_(gid) {}
+-
+-void CgroupDescriptor::set_mounted(bool mounted) {
+-    uint32_t flags = controller_.flags();
+-    if (mounted) {
+-        flags |= CGROUPRC_CONTROLLER_FLAG_MOUNTED;
+-    } else {
+-        flags &= ~CGROUPRC_CONTROLLER_FLAG_MOUNTED;
+-    }
+-    controller_.set_flags(flags);
+-}
+-
+ static bool CreateV2SubHierarchy(const std::string& path, const CgroupDescriptorMap& descriptors) {
+     const auto cgv2_iter = descriptors.find(CGROUPV2_HIERARCHY_NAME);
+     if (cgv2_iter == descriptors.end()) return false;

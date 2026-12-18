@@ -1,0 +1,1415 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 12:16:15 +0300
+Subject: [PATCH] apexd: Drop JDK, xsdc, statsd, vold and microdroid
+ dependencies
+
+---
+ apexd/Android.bp                              | 156 ++---------
+ apexd/apex-info-list-cpp/com_android_apex.cpp | 242 ++++++++++++++++++
+ apexd/apex-info-list-cpp/com_android_apex.h   | 105 ++++++++
+ apexd/apex_file_repository.cpp                | 138 ----------
+ apexd/apex_file_repository.h                  |  20 +-
+ apexd/apexd.cpp                               |  58 -----
+ apexd/apexd.h                                 |   1 -
+ apexd/apexd_checkpoint_vold.cpp               |  99 -------
+ apexd/apexd_checkpoint_vold.h                 |  62 -----
+ apexd/apexd_main.cpp                          |  30 +--
+ apexd/apexd_metrics_stats.cpp                 | 111 --------
+ apexd/apexd_metrics_stats.h                   |  40 ---
+ apexd/apexd_microdroid.cpp                    |  77 ------
+ 13 files changed, 366 insertions(+), 773 deletions(-)
+ create mode 100644 apexd/apex-info-list-cpp/com_android_apex.cpp
+ create mode 100644 apexd/apex-info-list-cpp/com_android_apex.h
+ delete mode 100644 apexd/apexd_checkpoint_vold.cpp
+ delete mode 100644 apexd/apexd_checkpoint_vold.h
+ delete mode 100644 apexd/apexd_metrics_stats.cpp
+ delete mode 100644 apexd/apexd_metrics_stats.h
+ delete mode 100644 apexd/apexd_microdroid.cpp
+
+diff --git a/apexd/Android.bp b/apexd/Android.bp
+index 17f2311f..322b7975 100644
+--- a/apexd/Android.bp
++++ b/apexd/Android.bp
+@@ -93,16 +93,14 @@ cc_defaults {
+         "lib_apex_blocklist_proto",
+         "lib_apex_image_list_proto",
+         "lib_apex_storage_metadata_proto",
+-        "lib_microdroid_metadata_proto",
+         "libapex",
++        "apex-info-list-tinyxml",
+         "libapexd_flags",
+         "libavb",
+         "libdm",
+         "libext2_uuid",
+-        "libsigningutils",
+         "libtinyxml2",
+         "libverity_tree",
+-        "libvold_binder",
+     ],
+     whole_static_libs: ["libcom.android.sysprop.apex"],
+ }
+@@ -122,13 +120,13 @@ aidl_interface {
+     local_include_dir: "aidl",
+     backend: {
+         java: {
+-            sdk_version: "28",
++            enabled: false,
+         },
+         ndk: {
+             enabled: false,
+         },
+         rust: {
+-            enabled: true,
++            enabled: false,
+         },
+     },
+ }
+@@ -140,22 +138,15 @@ cc_binary {
+         "libapex-deps",
+         "libapexd-deps",
+         "libapexservice-deps",
+-        "libapexd_metrics_stats-deps",
+     ],
+     srcs: [
+         "apexd_main.cpp",
+     ],
+     static_libs: [
+         "libapex",
+-        "libapexd_checkpoint_vold",
+-        "libapexd_metrics_stats",
+         "libapexd",
+         "libapexservice",
+     ],
+-    required: [
+-        "apexd-lsof.sh",
+-        "apexd_test_mount_empty_erofs_image",
+-    ],
+     init_rc: ["apexd.rc"],
+     // Just like the init, apexd should be able to run without
+     // any APEX activated. To do so, it uses the bootstrap linker
+@@ -163,39 +154,6 @@ cc_binary {
+     bootstrap: true,
+ }
+ 
+-cc_binary {
+-    name: "apexd.microdroid",
+-    defaults: [
+-        "apex_flags_defaults",
+-        "libapex-deps",
+-        "libapexd-deps",
+-    ],
+-    srcs: [
+-        "apexd_microdroid.cpp",
+-    ],
+-    static_libs: [
+-        "libapex",
+-        "libapexd",
+-        // Prefer static-link as, in microdroid, apexd is the only client.
+-        // Using the -ndk variant since libprotobuf-cpp-full is supposed to be
+-        // used as a shared lib in general in Android.
+-        "libprotobuf-cpp-full-ndk",
+-    ],
+-    exclude_shared_libs: [
+-        "libfs_mgr",
+-        "libprotobuf-cpp-full",
+-        "libvintf",
+-    ],
+-    // Just like the init, apexd should be able to run without
+-    // any APEX activated. To do so, it uses the bootstrap linker
+-    // and the bootstrap bionic libraries.
+-    bootstrap: true,
+-    // This variant is for microdroid.
+-    no_full_install: true,
+-    // init depends on the name "apexd".
+-    stem: "apexd",
+-}
+-
+ cc_library_static {
+     name: "libapexd",
+     defaults: [
+@@ -227,24 +185,9 @@ cc_library_static {
+         "interval.cpp",
+     ],
+     export_include_dirs: ["."],
+-    generated_sources: ["apex-info-list-tinyxml"],
+     // Don't add shared/static libs here; add to libapexd_defaults instead.
+ }
+ 
+-cc_library_static {
+-    name: "libapexd_checkpoint_vold",
+-    defaults: ["apex_flags_defaults"],
+-    srcs: ["apexd_checkpoint_vold.cpp"],
+-    shared_libs: [
+-        "libbase",
+-        "libutils",
+-    ],
+-    static_libs: [
+-        "libvold_binder",
+-    ],
+-    export_include_dirs: ["."],
+-}
+-
+ cc_defaults {
+     name: "libapexservice-deps",
+     shared_libs: [
+@@ -591,6 +534,7 @@ cc_test {
+         "apex_aidl_interface-cpp",
+         "libapex",
+         "libapexd",
++        "apex-info-list-tinyxml",
+         "libfstab",
+         "libgmock",
+     ],
+@@ -599,7 +543,6 @@ cc_test {
+         "libfs_mgr",
+         "libutils",
+     ],
+-    generated_sources: ["apex-info-list-tinyxml"],
+     test_suites: ["device-tests"],
+     test_config: "ApexTestCases.xml",
+ }
+@@ -673,6 +616,7 @@ cc_test {
+         "apex_aidl_interface-cpp",
+         "libapex",
+         "libapexd",
++        "apex-info-list-tinyxml",
+         "libfstab",
+         "libgmock",
+     ],
+@@ -681,7 +625,6 @@ cc_test {
+         "libfs_mgr",
+         "libutils",
+     ],
+-    generated_sources: ["apex-info-list-tinyxml"],
+     test_suites: ["device-tests"],
+     test_config: "ApexServiceTestCases.xml",
+ }
+@@ -708,23 +651,19 @@ cc_benchmark {
+     require_root: true,
+ }
+ 
+-xsd_config {
+-    name: "apex-info-list",
+-    srcs: ["ApexInfoList.xsd"],
+-    package_name: "com.android.apex",
+-    api_dir: "apex-info-list-api",
+-    gen_writer: true,
+-    root_elements: ["apex-info-list"],
+-}
+-
+-xsd_config {
++cc_library_static {
+     name: "apex-info-list-tinyxml",
+-    srcs: ["ApexInfoList.xsd"],
+-    package_name: "com.android.apex",
+-    api_dir: "apex-info-list-api",
+-    gen_writer: true,
+-    tinyxml: true,
+-    root_elements: ["apex-info-list"],
++    srcs: ["apex-info-list-cpp/com_android_apex.cpp"],
++    export_include_dirs: ["apex-info-list-cpp"],
++    static_libs: ["libtinyxml2"],
++    host_supported: true,
++    ramdisk_available: true,
++    recovery_available: true,
++    vendor_available: true,
++    apex_available: [
++        "//apex_available:platform",
++        "//apex_available:anyapex",
++    ],
+ }
+ 
+ genrule {
+@@ -742,67 +681,6 @@ prebuilt_etc {
+     sub_dir: "apexd",
+ }
+ 
+-cc_defaults {
+-    name: "libapexd_metrics_stats-deps",
+-    shared_libs: [
+-        "libbase",
+-        "libbinder",
+-        "libutils",
+-        "liblog",
+-    ],
+-    static_libs: [
+-        "android.os.statsbootstrap_aidl-cpp",
+-        "libstatsbootstrap",
+-    ],
+-}
+-
+-cc_library_static {
+-    name: "libapexd_metrics_stats",
+-    defaults: [
+-        "libapexd_metrics_stats-deps",
+-    ],
+-    srcs: [
+-        "apexd_metrics_stats.cpp",
+-    ],
+-    generated_sources: [
+-        "statslog_apex.cpp",
+-    ],
+-    generated_headers: [
+-        "statslog_apex.h",
+-    ],
+-    cflags: [
+-        "-Wall",
+-        "-Werror",
+-    ],
+-}
+-
+-genrule {
+-    name: "statslog_apex.h",
+-    tools: ["stats-log-api-gen"],
+-    cmd: "$(location stats-log-api-gen) " +
+-        "--header $(genDir)/statslog_apex.h " +
+-        "--module apex " +
+-        "--namespace stats,apex " +
+-        "--interface bootstrap",
+-    out: [
+-        "statslog_apex.h",
+-    ],
+-}
+-
+-genrule {
+-    name: "statslog_apex.cpp",
+-    tools: ["stats-log-api-gen"],
+-    cmd: "$(location stats-log-api-gen) " +
+-        "--cpp $(genDir)/statslog_apex.cpp " +
+-        "--module apex " +
+-        "--namespace stats,apex " +
+-        "--importHeader statslog_apex.h " +
+-        "--interface bootstrap",
+-    out: [
+-        "statslog_apex.cpp",
+-    ],
+-}
+-
+ aconfig_declarations {
+     name: "apexd_flags",
+     package: "com.android.apex.flags",
+diff --git a/apexd/apex-info-list-cpp/com_android_apex.cpp b/apexd/apex-info-list-cpp/com_android_apex.cpp
+new file mode 100644
+index 00000000..9e7568c2
+--- /dev/null
++++ b/apexd/apex-info-list-cpp/com_android_apex.cpp
+@@ -0,0 +1,242 @@
++#include "com_android_apex.h"
++
++#include <cstdlib>
++#include <cstring>
++#include <utility>
++
++#include <tinyxml2.h>
++
++namespace com::android::apex {
++namespace {
++
++const std::string kEmptyString;
++
++void WriteEscapedAttr(std::ostream& out, const std::string& val) {
++  for (char c : val) {
++    switch (c) {
++      case '&':  out << "&amp;"; break;
++      case '"':  out << "&quot;"; break;
++      case '<':  out << "&lt;"; break;
++      case '>':  out << "&gt;"; break;
++      default:   out << c; break;
++    }
++  }
++}
++
++std::optional<std::string> ReadStringAttr(tinyxml2::XMLElement* el, const char* name) {
++  const char* val = el->Attribute(name);
++  if (val == nullptr) return std::nullopt;
++  return std::string(val);
++}
++
++std::optional<int64_t> ReadInt64Attr(tinyxml2::XMLElement* el, const char* name) {
++  const char* val = el->Attribute(name);
++  if (val == nullptr) return std::nullopt;
++  char* end = nullptr;
++  long long parsed = std::strtoll(val, &end, 10);
++  if (end == val || *end != '\0') return std::nullopt;
++  return static_cast<int64_t>(parsed);
++}
++
++std::optional<bool> ReadBoolAttr(tinyxml2::XMLElement* el, const char* name) {
++  const char* val = el->Attribute(name);
++  if (val == nullptr) return std::nullopt;
++  if (std::strcmp(val, "true") == 0 || std::strcmp(val, "1") == 0) return true;
++  if (std::strcmp(val, "false") == 0 || std::strcmp(val, "0") == 0) return false;
++  return std::nullopt;
++}
++
++}  // namespace
++
++ApexInfo::ApexInfo(std::optional<std::string> moduleName,
++                   std::optional<std::string> modulePath,
++                   std::optional<std::string> preinstalledModulePath,
++                   std::optional<int64_t> versionCode,
++                   std::optional<std::string> versionName,
++                   std::optional<bool> isFactory,
++                   std::optional<bool> isActive,
++                   std::optional<int64_t> lastUpdateMillis,
++                   std::optional<bool> provideSharedApexLibs,
++                   std::optional<std::string> partition)
++    : moduleName_(std::move(moduleName)),
++      modulePath_(std::move(modulePath)),
++      preinstalledModulePath_(std::move(preinstalledModulePath)),
++      versionCode_(versionCode),
++      versionName_(std::move(versionName)),
++      isFactory_(isFactory),
++      isActive_(isActive),
++      lastUpdateMillis_(lastUpdateMillis),
++      provideSharedApexLibs_(provideSharedApexLibs),
++      partition_(std::move(partition)) {}
++
++const std::string& ApexInfo::getModuleName() const {
++  return moduleName_.has_value() ? *moduleName_ : kEmptyString;
++}
++bool ApexInfo::hasModuleName() const { return moduleName_.has_value(); }
++void ApexInfo::setModuleName(std::string value) { moduleName_ = std::move(value); }
++
++const std::string& ApexInfo::getModulePath() const {
++  return modulePath_.has_value() ? *modulePath_ : kEmptyString;
++}
++bool ApexInfo::hasModulePath() const { return modulePath_.has_value(); }
++void ApexInfo::setModulePath(std::string value) { modulePath_ = std::move(value); }
++
++const std::string& ApexInfo::getPreinstalledModulePath() const {
++  return preinstalledModulePath_.has_value() ? *preinstalledModulePath_ : kEmptyString;
++}
++bool ApexInfo::hasPreinstalledModulePath() const { return preinstalledModulePath_.has_value(); }
++void ApexInfo::setPreinstalledModulePath(std::string value) {
++  preinstalledModulePath_ = std::move(value);
++}
++
++int64_t ApexInfo::getVersionCode() const { return versionCode_.value_or(0); }
++bool ApexInfo::hasVersionCode() const { return versionCode_.has_value(); }
++void ApexInfo::setVersionCode(int64_t value) { versionCode_ = value; }
++
++const std::string& ApexInfo::getVersionName() const {
++  return versionName_.has_value() ? *versionName_ : kEmptyString;
++}
++bool ApexInfo::hasVersionName() const { return versionName_.has_value(); }
++void ApexInfo::setVersionName(std::string value) { versionName_ = std::move(value); }
++
++bool ApexInfo::getIsFactory() const { return isFactory_.value_or(false); }
++bool ApexInfo::hasIsFactory() const { return isFactory_.has_value(); }
++void ApexInfo::setIsFactory(bool value) { isFactory_ = value; }
++
++bool ApexInfo::getIsActive() const { return isActive_.value_or(false); }
++bool ApexInfo::hasIsActive() const { return isActive_.has_value(); }
++void ApexInfo::setIsActive(bool value) { isActive_ = value; }
++
++int64_t ApexInfo::getLastUpdateMillis() const { return lastUpdateMillis_.value_or(0); }
++bool ApexInfo::hasLastUpdateMillis() const { return lastUpdateMillis_.has_value(); }
++void ApexInfo::setLastUpdateMillis(int64_t value) { lastUpdateMillis_ = value; }
++
++bool ApexInfo::getProvideSharedApexLibs() const {
++  return provideSharedApexLibs_.value_or(false);
++}
++bool ApexInfo::hasProvideSharedApexLibs() const { return provideSharedApexLibs_.has_value(); }
++void ApexInfo::setProvideSharedApexLibs(bool value) { provideSharedApexLibs_ = value; }
++
++const std::string& ApexInfo::getPartition() const {
++  return partition_.has_value() ? *partition_ : kEmptyString;
++}
++bool ApexInfo::hasPartition() const { return partition_.has_value(); }
++void ApexInfo::setPartition(std::string value) { partition_ = std::move(value); }
++
++void ApexInfo::write(std::ostream& out, const std::string& name) const {
++  out << "    <" << name;
++  if (hasModuleName()) {
++    out << " moduleName=\"";
++    WriteEscapedAttr(out, getModuleName());
++    out << "\"";
++  }
++  if (hasModulePath()) {
++    out << " modulePath=\"";
++    WriteEscapedAttr(out, getModulePath());
++    out << "\"";
++  }
++  if (hasPreinstalledModulePath()) {
++    out << " preinstalledModulePath=\"";
++    WriteEscapedAttr(out, getPreinstalledModulePath());
++    out << "\"";
++  }
++  if (hasVersionCode()) {
++    out << " versionCode=\"" << getVersionCode() << "\"";
++  }
++  if (hasVersionName()) {
++    out << " versionName=\"";
++    WriteEscapedAttr(out, getVersionName());
++    out << "\"";
++  }
++  if (hasIsFactory()) {
++    out << " isFactory=\"" << (getIsFactory() ? "true" : "false") << "\"";
++  }
++  if (hasIsActive()) {
++    out << " isActive=\"" << (getIsActive() ? "true" : "false") << "\"";
++  }
++  if (hasLastUpdateMillis()) {
++    out << " lastUpdateMillis=\"" << getLastUpdateMillis() << "\"";
++  }
++  if (hasProvideSharedApexLibs()) {
++    out << " provideSharedApexLibs=\""
++        << (getProvideSharedApexLibs() ? "true" : "false") << "\"";
++  }
++  if (hasPartition()) {
++    out << " partition=\"";
++    WriteEscapedAttr(out, getPartition());
++    out << "\"";
++  }
++  out << " />\n";
++}
++
++ApexInfo ApexInfo::read(tinyxml2::XMLElement* root) {
++  return ApexInfo(
++      ReadStringAttr(root, "moduleName"),
++      ReadStringAttr(root, "modulePath"),
++      ReadStringAttr(root, "preinstalledModulePath"),
++      ReadInt64Attr(root, "versionCode"),
++      ReadStringAttr(root, "versionName"),
++      ReadBoolAttr(root, "isFactory"),
++      ReadBoolAttr(root, "isActive"),
++      ReadInt64Attr(root, "lastUpdateMillis"),
++      ReadBoolAttr(root, "provideSharedApexLibs"),
++      ReadStringAttr(root, "partition"));
++}
++
++ApexInfoList::ApexInfoList(std::vector<ApexInfo> apexInfo)
++    : apexInfo_(std::move(apexInfo)) {}
++
++const std::vector<ApexInfo>& ApexInfoList::getApexInfo() const { return apexInfo_; }
++bool ApexInfoList::hasApexInfo() const { return !apexInfo_.empty(); }
++const ApexInfo* ApexInfoList::getFirstApexInfo() const {
++  return apexInfo_.empty() ? nullptr : &apexInfo_.front();
++}
++
++void ApexInfoList::write(std::ostream& out, const std::string& name) const {
++  out << "<" << name << ">\n";
++  for (const auto& item : apexInfo_) {
++    item.write(out, "apex-info");
++  }
++  out << "</" << name << ">\n";
++}
++
++ApexInfoList ApexInfoList::read(tinyxml2::XMLElement* root) {
++  std::vector<ApexInfo> list;
++  for (tinyxml2::XMLElement* child = root->FirstChildElement("apex-info");
++       child != nullptr;
++       child = child->NextSiblingElement("apex-info")) {
++    list.push_back(ApexInfo::read(child));
++  }
++  return ApexInfoList(std::move(list));
++}
++
++std::optional<ApexInfoList> readApexInfoList(const char* configFile) {
++  tinyxml2::XMLDocument doc;
++  if (doc.LoadFile(configFile) != tinyxml2::XML_SUCCESS) {
++    return std::nullopt;
++  }
++  tinyxml2::XMLElement* root = doc.FirstChildElement("apex-info-list");
++  if (root == nullptr) {
++    return std::nullopt;
++  }
++  return ApexInfoList::read(root);
++}
++
++std::optional<ApexInfoList> parseApexInfoList(const char* xml) {
++  tinyxml2::XMLDocument doc;
++  if (doc.Parse(xml) != tinyxml2::XML_SUCCESS) {
++    return std::nullopt;
++  }
++  tinyxml2::XMLElement* root = doc.FirstChildElement("apex-info-list");
++  if (root == nullptr) {
++    return std::nullopt;
++  }
++  return ApexInfoList::read(root);
++}
++
++void write(std::ostream& out, const ApexInfoList& apexInfoList) {
++  out << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
++  apexInfoList.write(out, "apex-info-list");
++}
++
++}  // namespace com::android::apex
+diff --git a/apexd/apex-info-list-cpp/com_android_apex.h b/apexd/apex-info-list-cpp/com_android_apex.h
+new file mode 100644
+index 00000000..f15cde19
+--- /dev/null
++++ b/apexd/apex-info-list-cpp/com_android_apex.h
+@@ -0,0 +1,105 @@
++#pragma once
++
++#include <cstdint>
++#include <optional>
++#include <ostream>
++#include <string>
++#include <vector>
++
++namespace tinyxml2 {
++class XMLElement;
++}
++
++namespace com::android::apex {
++
++class ApexInfo {
++ public:
++  ApexInfo() = default;
++  ApexInfo(std::optional<std::string> moduleName,
++           std::optional<std::string> modulePath,
++           std::optional<std::string> preinstalledModulePath,
++           std::optional<int64_t> versionCode,
++           std::optional<std::string> versionName,
++           std::optional<bool> isFactory,
++           std::optional<bool> isActive,
++           std::optional<int64_t> lastUpdateMillis,
++           std::optional<bool> provideSharedApexLibs,
++           std::optional<std::string> partition);
++
++  const std::string& getModuleName() const;
++  bool hasModuleName() const;
++  void setModuleName(std::string value);
++
++  const std::string& getModulePath() const;
++  bool hasModulePath() const;
++  void setModulePath(std::string value);
++
++  const std::string& getPreinstalledModulePath() const;
++  bool hasPreinstalledModulePath() const;
++  void setPreinstalledModulePath(std::string value);
++
++  int64_t getVersionCode() const;
++  bool hasVersionCode() const;
++  void setVersionCode(int64_t value);
++
++  const std::string& getVersionName() const;
++  bool hasVersionName() const;
++  void setVersionName(std::string value);
++
++  bool getIsFactory() const;
++  bool hasIsFactory() const;
++  void setIsFactory(bool value);
++
++  bool getIsActive() const;
++  bool hasIsActive() const;
++  void setIsActive(bool value);
++
++  int64_t getLastUpdateMillis() const;
++  bool hasLastUpdateMillis() const;
++  void setLastUpdateMillis(int64_t value);
++
++  bool getProvideSharedApexLibs() const;
++  bool hasProvideSharedApexLibs() const;
++  void setProvideSharedApexLibs(bool value);
++
++  const std::string& getPartition() const;
++  bool hasPartition() const;
++  void setPartition(std::string value);
++
++  void write(std::ostream& out, const std::string& name) const;
++  static ApexInfo read(tinyxml2::XMLElement* root);
++
++ private:
++  std::optional<std::string> moduleName_;
++  std::optional<std::string> modulePath_;
++  std::optional<std::string> preinstalledModulePath_;
++  std::optional<int64_t> versionCode_;
++  std::optional<std::string> versionName_;
++  std::optional<bool> isFactory_;
++  std::optional<bool> isActive_;
++  std::optional<int64_t> lastUpdateMillis_;
++  std::optional<bool> provideSharedApexLibs_;
++  std::optional<std::string> partition_;
++};
++
++class ApexInfoList {
++ public:
++  ApexInfoList() = default;
++  explicit ApexInfoList(std::vector<ApexInfo> apexInfo);
++
++  const std::vector<ApexInfo>& getApexInfo() const;
++  bool hasApexInfo() const;
++  const ApexInfo* getFirstApexInfo() const;
++
++  void write(std::ostream& out, const std::string& name) const;
++  static ApexInfoList read(tinyxml2::XMLElement* root);
++
++ private:
++  std::vector<ApexInfo> apexInfo_;
++};
++
++std::optional<ApexInfoList> readApexInfoList(const char* configFile);
++std::optional<ApexInfoList> parseApexInfoList(const char* xml);
++void write(std::ostream& out, const ApexInfoList& apexInfoList);
++
++}  // namespace com::android::apex
+diff --git a/apexd/apex_file_repository.cpp b/apexd/apex_file_repository.cpp
+index df1f6db4..231023ac 100644
+--- a/apexd/apex_file_repository.cpp
++++ b/apexd/apex_file_repository.cpp
+@@ -22,7 +22,6 @@
+ #include <android-base/result.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+-#include <microdroid/metadata.h>
+ 
+ #include <cstdint>
+ #include <filesystem>
+@@ -249,143 +248,6 @@ android::base::Result<void> ApexFileRepository::AddPreInstalledApex(
+   return {};
+ }
+ 
+-Result<int> ApexFileRepository::AddBlockApex(
+-    const std::string& metadata_partition) {
+-  CHECK(!block_disk_path_.has_value())
+-      << "AddBlockApex() can't be called twice.";
+-
+-  auto metadata_ready = WaitForFile(metadata_partition, kBlockApexWaitTime);
+-  if (!metadata_ready.ok()) {
+-    LOG(ERROR) << "Error waiting for metadata_partition : "
+-               << metadata_ready.error();
+-    return {};
+-  }
+-
+-  // TODO(b/185069443) consider moving the logic to find disk_path from
+-  // metadata_partition to its own library
+-  LOG(INFO) << "Scanning " << metadata_partition << " for host apexes";
+-  if (access(metadata_partition.c_str(), F_OK) != 0 && errno == ENOENT) {
+-    LOG(WARNING) << metadata_partition << " does not exist. Skipping";
+-    return {};
+-  }
+-
+-  std::string metadata_realpath;
+-  if (!android::base::Realpath(metadata_partition, &metadata_realpath)) {
+-    LOG(WARNING) << "Can't get realpath of " << metadata_partition
+-                 << ". Skipping";
+-    return {};
+-  }
+-
+-  std::string_view metadata_path_view(metadata_realpath);
+-  if (!android::base::ConsumeSuffix(&metadata_path_view, "1")) {
+-    LOG(WARNING) << metadata_realpath << " is not a first partition. Skipping";
+-    return {};
+-  }
+-
+-  block_disk_path_ = std::string(metadata_path_view);
+-
+-  // Read the payload metadata.
+-  // "metadata" can be overridden by microdroid_manager. To ensure that
+-  // "microdroid" is started with the same/unmodified set of host APEXes,
+-  // microdroid stores APEXes' pubkeys in its encrypted instance disk. Next
+-  // time, microdroid checks if there's pubkeys in the instance disk and use
+-  // them to activate APEXes. Microdroid_manager passes pubkeys in instance.img
+-  // via the following file.
+-  if (auto exists = PathExists("/apex/vm-payload-metadata");
+-      exists.ok() && *exists) {
+-    metadata_realpath = "/apex/vm-payload-metadata";
+-    LOG(INFO) << "Overriding metadata to " << metadata_realpath;
+-  }
+-  auto metadata = android::microdroid::ReadMetadata(metadata_realpath);
+-  if (!metadata.ok()) {
+-    LOG(WARNING) << "Failed to load metadata from " << metadata_realpath
+-                 << ". Skipping: " << metadata.error();
+-    return {};
+-  }
+-
+-  int ret = 0;
+-
+-  // subsequent partitions are APEX archives.
+-  static constexpr const int kFirstApexPartition = 2;
+-  for (int i = 0; i < metadata->apexes_size(); i++) {
+-    const auto& apex_config = metadata->apexes(i);
+-
+-    const std::string apex_path =
+-        *block_disk_path_ + std::to_string(i + kFirstApexPartition);
+-
+-    auto apex_ready = WaitForFile(apex_path, kBlockApexWaitTime);
+-    if (!apex_ready.ok()) {
+-      return Error() << "Error waiting for apex file : " << apex_ready.error();
+-    }
+-
+-    auto apex_file = ApexFile::Open(apex_path);
+-    if (!apex_file.ok()) {
+-      return Error() << "Failed to open " << apex_path << " : "
+-                     << apex_file.error();
+-    }
+-
+-    const std::string& name = apex_file->GetManifest().name();
+-    LOG(INFO) << "Found host apex " << name << " at " << apex_path;
+-
+-    // When metadata specifies the public key of the apex, it should match the
+-    // bundled key. Otherwise we accept it.
+-    if (apex_config.public_key() != "" &&
+-        apex_config.public_key() != apex_file->GetBundledPublicKey()) {
+-      return Error() << "public key doesn't match: " << apex_path;
+-    }
+-
+-    // When metadata specifies the manifest name and version of the apex, it
+-    // should match what we see in the manifest.
+-    if (apex_config.manifest_name() != "" &&
+-        apex_config.manifest_name() != name) {
+-      return Error() << "manifest name doesn't match: " << apex_path;
+-    }
+-
+-    if (apex_config.manifest_version() != 0 &&
+-        apex_config.manifest_version() != apex_file->GetManifest().version()) {
+-      return Error() << "manifest version doesn't match: " << apex_path;
+-    }
+-
+-    BlockApexOverride overrides;
+-
+-    // A block device doesn't have an inherent timestamp, so it is carried in
+-    // the metadata.
+-    if (int64_t last_update_seconds = apex_config.last_update_seconds();
+-        last_update_seconds != 0) {
+-      overrides.last_update_seconds = last_update_seconds;
+-    }
+-
+-    // When metadata specifies the root digest of the apex, it should be used
+-    // when activating the apex. So we need to keep it.
+-    if (auto root_digest = apex_config.root_digest(); root_digest != "") {
+-      overrides.block_apex_root_digest =
+-          BytesToHex(reinterpret_cast<const uint8_t*>(root_digest.data()),
+-                     root_digest.size());
+-    }
+-
+-    if (overrides.last_update_seconds.has_value() ||
+-        overrides.block_apex_root_digest.has_value()) {
+-      block_apex_overrides_.emplace(apex_path, std::move(overrides));
+-    }
+-
+-    // Depending on whether the APEX was a factory version in the host or not,
+-    // put it to different stores.
+-    auto& store = apex_config.is_factory() ? pre_installed_store_ : data_store_;
+-    // We want "uniqueness" in each store.
+-    if (auto it = store.find(name); it != store.end()) {
+-      return Error() << "duplicate of " << name << " found in "
+-                     << it->second.GetPath();
+-    }
+-    store.emplace(name, std::move(*apex_file));
+-    // NOTE: We consider block APEXes are SYSTEM. APEX Config should be extended
+-    //       to support non-system block APEXes.
+-    partition_store_.emplace(name, ApexPartition::System);
+-
+-    ret++;
+-  }
+-  return {ret};
+-}
+-
+ Result<void> ApexFileRepository::AddDataApex(const std::string& data_dir) {
+   LOG(INFO) << "Scanning " << data_dir << " for data ApexFiles";
+   if (access(data_dir.c_str(), F_OK) != 0 && errno == ENOENT) {
+diff --git a/apexd/apex_file_repository.h b/apexd/apex_file_repository.h
+index 4d9b0872..59a94cb7 100644
+--- a/apexd/apex_file_repository.h
++++ b/apexd/apex_file_repository.h
+@@ -71,24 +71,6 @@ class ApexFileRepository final {
+       const std::unordered_map<ApexPartition, std::string>&
+           partition_to_prebuilt_dirs);
+ 
+-  // Populate instance by collecting host-provided apex files via
+-  // |metadata_partition|. Host can provide its apexes to a VM instance via the
+-  // virtual disk image which has partitions: (see
+-  // /packages/modules/Virtualization/microdroid for the details)
+-  //  - metadata partition(/dev/block/vd*1) should be accessed by
+-  //  setting the system property apexd.payload_metadata.prop. On microdroid,
+-  //  this is /dev/block/by-name/payload-metadata.
+-  //  - each subsequence partition(/dev/block/vd*{2,3,..}) represents an APEX
+-  //  archive.
+-  // It will fail if there is more than one apex with the same name in
+-  // pre-installed and block apexes. Note: this call is **not thread safe** and
+-  // is expected to be performed in a single thread during initialization of
+-  // apexd. After initialization is finished, all queries to the instance are
+-  // thread safe.
+-  // This will return the number of block apexes that were added.
+-  android::base::Result<int> AddBlockApex(
+-      const std::string& metadata_partition);
+-
+   // Populate instance by collecting data apex files from the given |data_dir|.
+   // Note: this call is **not thread safe** and is expected to be performed in a
+   // single thread during initialization of apexd. After initialization is
+@@ -229,7 +211,7 @@ class ApexFileRepository final {
+   // decompressed or not
+   std::string decompression_dir_;
+ 
+-  // Disk path where block apexes are read from. AddBlockApex() sets this.
++  // Disk path where block apexes are read from.
+   std::optional<std::string> block_disk_path_;
+ 
+   // Information from the metadata for block apexes, overriding the file data.
+diff --git a/apexd/apexd.cpp b/apexd/apexd.cpp
+index 42bac2d1..5587ec00 100644
+--- a/apexd/apexd.cpp
++++ b/apexd/apexd.cpp
+@@ -71,7 +71,6 @@
+ #include <unordered_map>
+ #include <unordered_set>
+ 
+-#include "VerityUtils.h"
+ #include "apex_constants.h"
+ #include "apex_database.h"
+ #include "apex_file.h"
+@@ -3333,63 +3332,6 @@ Result<void> ReserveSpaceForCompressedApex(int64_t size,
+   return {};
+ }
+ 
+-// Adds block apexes if system property is set.
+-Result<int> AddBlockApex(ApexFileRepository& instance) {
+-  auto prop = GetProperty(gConfig->vm_payload_metadata_partition_prop, "");
+-  if (prop != "") {
+-    auto block_count = instance.AddBlockApex(prop);
+-    if (!block_count.ok()) {
+-      return Error() << "Failed to scan block APEX files: "
+-                     << block_count.error();
+-    }
+-    return block_count;
+-  } else {
+-    LOG(INFO) << "No block apex metadata partition found, not adding block "
+-              << "apexes";
+-  }
+-  return 0;
+-}
+-
+-// When running in the VM mode, we follow the minimal start-up operations.
+-// - AddPreInstalledData: note that CAPEXes are not supported in the VM mode
+-// - AddBlockApex
+-// - ActivateApexPackages
+-// - setprop apexd.status: activated/ready
+-int OnStartInVmMode() {
+-  Result<void> loop_ready = WaitForFile("/dev/loop-control", 20s);
+-  if (!loop_ready.ok()) {
+-    LOG(ERROR) << loop_ready.error();
+-  }
+-
+-  auto& instance = ApexFileRepository::GetInstance();
+-
+-  if (auto status = AddPreinstalledData(instance); !status.ok()) {
+-    LOG(ERROR) << "Failed collect preinstalled data: " << status.error();
+-    return 1;
+-  }
+-
+-  if (auto status = AddBlockApex(instance); !status.ok()) {
+-    LOG(ERROR) << "Failed to scan host APEX files: " << status.error();
+-    return 1;
+-  }
+-
+-  ActivationContext ctx;
+-  auto result = ActivateApexPackages(
+-      ctx, instance.SelectApexForActivation(), ActivationMode::kVmMode,
+-      /*revert_on_error=*/false, /*fallback_on_error=*/false);
+-  if (!result.ok()) {
+-    LOG(ERROR) << "Failed to activate apex packages : " << result.error();
+-    return 1;
+-  }
+-  EmitApexInfoList(result.activated, /*is_bootstrap=*/false);
+-
+-  OnAllPackagesActivated();
+-  // In VM mode, we don't run a separate --snapshotde mode.
+-  // Instead, we mark apexd.status "ready" right now.
+-  OnAllPackagesReady();
+-  return 0;
+-}
+-
+ int OnOtaChrootBootstrap(bool also_include_staged_apexes) {
+   auto& instance = ApexFileRepository::GetInstance();
+   if (auto status = AddPreinstalledData(instance); !status.ok()) {
+diff --git a/apexd/apexd.h b/apexd/apexd.h
+index 4231e4fc..d7e9c9dd 100644
+--- a/apexd/apexd.h
++++ b/apexd/apexd.h
+@@ -217,7 +217,6 @@ android::base::Result<void> ReserveSpaceForCompressedApex(
+     int64_t size, const std::string& dest_dir);
+ 
+ // Entry point when running in the VM mode (with --vm arg)
+-int OnStartInVmMode();
+ 
+ // Activates apexes in otapreot_chroot environment.
+ // If `also_include_staged_apexes` is true, it's for Pre-reboot Dexopt.
+diff --git a/apexd/apexd_checkpoint_vold.cpp b/apexd/apexd_checkpoint_vold.cpp
+deleted file mode 100644
+index 22ebe785..00000000
+--- a/apexd/apexd_checkpoint_vold.cpp
++++ /dev/null
+@@ -1,99 +0,0 @@
+-/*
+- * Copyright (C) 2018 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include "apexd_checkpoint_vold.h"
+-
+-#include <android-base/logging.h>
+-#include <android/os/IVold.h>
+-#include <binder/IServiceManager.h>
+-
+-using android::sp;
+-using android::base::Error;
+-using android::base::Result;
+-using android::os::IVold;
+-
+-namespace android {
+-namespace apex {
+-
+-Result<VoldCheckpointInterface> VoldCheckpointInterface::Create() {
+-  auto vold_service =
+-      defaultServiceManager()->getService(android::String16("vold"));
+-  if (vold_service != nullptr) {
+-    return VoldCheckpointInterface(
+-        android::interface_cast<android::os::IVold>(vold_service));
+-  }
+-  return Errorf("Failed to retrieve vold service.");
+-}
+-
+-VoldCheckpointInterface::VoldCheckpointInterface(sp<IVold>&& vold_service) {
+-  vold_service_ = vold_service;
+-  supports_fs_checkpoints_ = false;
+-  android::binder::Status status =
+-      vold_service_->supportsCheckpoint(&supports_fs_checkpoints_);
+-  if (!status.isOk()) {
+-    LOG(ERROR) << "Failed to check if filesystem checkpoints are supported: "
+-               << status.toString8().c_str();
+-  }
+-}
+-
+-VoldCheckpointInterface::VoldCheckpointInterface(
+-    VoldCheckpointInterface&& other) noexcept {
+-  vold_service_ = std::move(other.vold_service_);
+-  supports_fs_checkpoints_ = other.supports_fs_checkpoints_;
+-}
+-
+-VoldCheckpointInterface::~VoldCheckpointInterface() {
+-  // Just here to be able to forward-declare IVold.
+-}
+-
+-Result<bool> VoldCheckpointInterface::SupportsFsCheckpoints() {
+-  return supports_fs_checkpoints_;
+-}
+-
+-Result<bool> VoldCheckpointInterface::NeedsCheckpoint() {
+-  if (supports_fs_checkpoints_) {
+-    bool needs_checkpoint = false;
+-    android::binder::Status status =
+-        vold_service_->needsCheckpoint(&needs_checkpoint);
+-    if (!status.isOk()) {
+-      return Error() << status.toString8().c_str();
+-    }
+-    return needs_checkpoint;
+-  }
+-  return false;
+-}
+-
+-Result<bool> VoldCheckpointInterface::NeedsRollback() {
+-  if (supports_fs_checkpoints_) {
+-    bool needs_rollback = false;
+-    android::binder::Status status =
+-        vold_service_->needsRollback(&needs_rollback);
+-    if (!status.isOk()) {
+-      return Error() << status.toString8().c_str();
+-    }
+-    return needs_rollback;
+-  }
+-  return false;
+-}
+-
+-Result<void> VoldCheckpointInterface::AbortChanges(const std::string& msg,
+-                                                   bool retry) {
+-  vold_service_->abortChanges(msg, retry);
+-  return {};
+-}
+-
+-}  // namespace apex
+-}  // namespace android
+diff --git a/apexd/apexd_checkpoint_vold.h b/apexd/apexd_checkpoint_vold.h
+deleted file mode 100644
+index e18d77bb..00000000
+--- a/apexd/apexd_checkpoint_vold.h
++++ /dev/null
+@@ -1,62 +0,0 @@
+-/*
+- * Copyright (C) 2018 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#ifndef ANDROID_APEXD_APEXD_CHECKPOINT_VOLD_H_
+-#define ANDROID_APEXD_APEXD_CHECKPOINT_VOLD_H_
+-
+-#include <string>
+-
+-#include <utils/StrongPointer.h>
+-
+-#include "apexd_checkpoint.h"
+-
+-#include <android-base/result.h>
+-
+-namespace android {
+-
+-namespace os {
+-class IVold;
+-}
+-
+-namespace apex {
+-
+-class VoldCheckpointInterface : public CheckpointInterface {
+- public:
+-  ~VoldCheckpointInterface();
+-
+-  android::base::Result<bool> SupportsFsCheckpoints() override;
+-
+-  android::base::Result<bool> NeedsCheckpoint() override;
+-  android::base::Result<bool> NeedsRollback() override;
+-
+-  android::base::Result<void> AbortChanges(const std::string& msg,
+-                                           bool retry) override;
+-
+-  static android::base::Result<VoldCheckpointInterface> Create();
+-
+-  VoldCheckpointInterface(VoldCheckpointInterface&& other) noexcept;
+-
+- private:
+-  explicit VoldCheckpointInterface(sp<os::IVold>&& vold_service);
+-
+-  sp<os::IVold> vold_service_;
+-  bool supports_fs_checkpoints_;
+-};
+-
+-}  // namespace apex
+-}  // namespace android
+-
+-#endif  // ANDROID_APEXD_APEXD_CHECKPOINT_VOLD_H_
+diff --git a/apexd/apexd_main.cpp b/apexd/apexd_main.cpp
+index 7d535353..66efdea7 100644
+--- a/apexd/apexd_main.cpp
++++ b/apexd/apexd_main.cpp
+@@ -26,10 +26,8 @@
+ 
+ #include "apex_file_repository.h"
+ #include "apexd.h"
+-#include "apexd_checkpoint_vold.h"
+ #include "apexd_image_manager.h"
+ #include "apexd_lifecycle.h"
+-#include "apexd_metrics_stats.h"
+ #include "apexd_mount.h"
+ #include "apexservice.h"
+ #include "com_android_apex_flags.h"
+@@ -60,17 +58,6 @@ int HandleSubcommand(int argc, char** argv) {
+ 
+   if (strcmp("--snapshotde", argv[1]) == 0) {
+     SetDefaultTag("apexd-snapshotde");
+-    // Need to know if checkpointing is enabled so that a prerestore snapshot
+-    // can be taken if it's not.
+-    android::base::Result<android::apex::VoldCheckpointInterface>
+-        vold_service_st = android::apex::VoldCheckpointInterface::Create();
+-    if (!vold_service_st.ok()) {
+-      LOG(ERROR) << "Could not retrieve vold service: "
+-                 << vold_service_st.error();
+-    } else {
+-      android::apex::InitializeVold(&*vold_service_st);
+-    }
+-
+     int result = android::apex::SnapshotOrRestoreDeUserData();
+ 
+     if (result == 0) {
+@@ -88,11 +75,6 @@ int HandleSubcommand(int argc, char** argv) {
+         std::vector<std::string>{argv + 2, argv + argc});
+   }
+ 
+-  if (strcmp("--vm", argv[1]) == 0) {
+-    SetDefaultTag("apexd-vm");
+-    return android::apex::OnStartInVmMode();
+-  }
+-
+   LOG(ERROR) << "Unknown subcommand: " << argv[1];
+   return 1;
+ }
+@@ -178,17 +160,7 @@ int main(int argc, char** argv) {
+     return HandleSubcommand(argc, argv);
+   }
+ 
+-  android::base::Result<android::apex::VoldCheckpointInterface>
+-      vold_service_st = android::apex::VoldCheckpointInterface::Create();
+-  android::apex::VoldCheckpointInterface* vold_service = nullptr;
+-  if (!vold_service_st.ok()) {
+-    LOG(ERROR) << "Could not retrieve vold service: "
+-               << vold_service_st.error();
+-  } else {
+-    vold_service = &*vold_service_st;
+-  }
+-  android::apex::Initialize(vold_service);
+-  android::apex::InitMetrics(std::make_unique<android::apex::StatsLog>());
++  android::apex::Initialize(/*checkpoint_service=*/nullptr);
+ 
+   if (booting) {
+     android::apex::OnStart();
+diff --git a/apexd/apexd_metrics_stats.cpp b/apexd/apexd_metrics_stats.cpp
+deleted file mode 100644
+index 39bb8108..00000000
+--- a/apexd/apexd_metrics_stats.cpp
++++ /dev/null
+@@ -1,111 +0,0 @@
+-/*
+- * Copyright (C) 2024 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#include "apexd_metrics_stats.h"
+-
+-#include <android-base/logging.h>
+-#include <unistd.h>
+-
+-#include "apex_constants.h"
+-#include "apexd_metrics.h"
+-#include "statslog_apex.h"
+-
+-namespace android::apex {
+-
+-namespace {
+-
+-int Cast(InstallType install_type) {
+-  switch (install_type) {
+-    case InstallType::Staged:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__INSTALLATION_TYPE__STAGED;
+-    case InstallType::NonStaged:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__INSTALLATION_TYPE__REBOOTLESS;
+-  }
+-}
+-
+-int Cast(InstallResult install_result) {
+-  switch (install_result) {
+-    case InstallResult::Success:
+-      return stats::apex::
+-          APEX_INSTALLATION_ENDED__INSTALLATION_RESULT__INSTALL_SUCCESSFUL;
+-    case InstallResult::Failure:
+-      return stats::apex::
+-          APEX_INSTALLATION_ENDED__INSTALLATION_RESULT__INSTALL_FAILURE_APEX_INSTALLATION;
+-  }
+-}
+-
+-int Cast(ApexPartition partition) {
+-  switch (partition) {
+-    case ApexPartition::System:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__APEX_PREINSTALL_PARTITION__PARTITION_SYSTEM;
+-    case ApexPartition::SystemExt:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__APEX_PREINSTALL_PARTITION__PARTITION_SYSTEM_EXT;
+-    case ApexPartition::Product:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__APEX_PREINSTALL_PARTITION__PARTITION_PRODUCT;
+-    case ApexPartition::Vendor:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__APEX_PREINSTALL_PARTITION__PARTITION_VENDOR;
+-    case ApexPartition::Odm:
+-      return stats::apex::
+-          APEX_INSTALLATION_REQUESTED__APEX_PREINSTALL_PARTITION__PARTITION_ODM;
+-  }
+-}
+-
+-}  // namespace
+-
+-void StatsLog::SendInstallationRequested(InstallType install_type,
+-                                         bool is_rollback,
+-                                         const ApexFileInfo& info) {
+-  if (!IsAvailable()) {
+-    LOG(WARNING) << "Unable to send atom: libstatssocket is not available";
+-    return;
+-  }
+-  std::vector<const char*> hals_cstr;
+-  for (const auto& hal : info.hals) {
+-    hals_cstr.push_back(hal.c_str());
+-  }
+-  int ret = stats::apex::stats_write(
+-      stats::apex::APEX_INSTALLATION_REQUESTED, info.name.c_str(), info.version,
+-      info.file_size, info.file_hash.c_str(), Cast(info.partition),
+-      Cast(install_type), is_rollback, info.shared_libs, hals_cstr);
+-  if (ret < 0) {
+-    LOG(WARNING) << "Failed to report apex_installation_requested stats";
+-  }
+-}
+-
+-void StatsLog::SendInstallationEnded(const std::string& file_hash,
+-                                     InstallResult result) {
+-  if (!IsAvailable()) {
+-    LOG(WARNING) << "Unable to send atom: libstatssocket is not available";
+-    return;
+-  }
+-  int ret = stats::apex::stats_write(stats::apex::APEX_INSTALLATION_ENDED,
+-                                     file_hash.c_str(), Cast(result));
+-  if (ret < 0) {
+-    LOG(WARNING) << "Failed to report apex_installation_ended stats";
+-  }
+-}
+-
+-bool StatsLog::IsAvailable() {
+-  return access("/apex/com.android.os.statsd", F_OK) == 0;
+-}
+-
+-}  // namespace android::apex
+diff --git a/apexd/apexd_metrics_stats.h b/apexd/apexd_metrics_stats.h
+deleted file mode 100644
+index 4e675b10..00000000
+--- a/apexd/apexd_metrics_stats.h
++++ /dev/null
+@@ -1,40 +0,0 @@
+-/*
+- * Copyright (C) 2024 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-#pragma once
+-
+-#include <string>
+-
+-#include "apex_constants.h"
+-#include "apexd_metrics.h"
+-
+-namespace android::apex {
+-
+-class StatsLog : public Metrics {
+- public:
+-  StatsLog() = default;
+-  ~StatsLog() override = default;
+-
+-  void SendInstallationRequested(InstallType install_type, bool is_rollback,
+-                                 const ApexFileInfo& info) override;
+-  void SendInstallationEnded(const std::string& file_hash,
+-                             InstallResult result) override;
+-
+- private:
+-  bool IsAvailable();
+-};
+-
+-}  // namespace android::apex
+diff --git a/apexd/apexd_microdroid.cpp b/apexd/apexd_microdroid.cpp
+deleted file mode 100644
+index d3a98bff..00000000
+--- a/apexd/apexd_microdroid.cpp
++++ /dev/null
+@@ -1,77 +0,0 @@
+-/*
+- * Copyright (C) 2022 The Android Open Source Project
+- *
+- * Licensed under the Apache License, Version 2.0 (the "License");
+- * you may not use this file except in compliance with the License.
+- * You may obtain a copy of the License at
+- *
+- *      http://www.apache.org/licenses/LICENSE-2.0
+- *
+- * Unless required by applicable law or agreed to in writing, software
+- * distributed under the License is distributed on an "AS IS" BASIS,
+- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+- * See the License for the specific language governing permissions and
+- * limitations under the License.
+- */
+-
+-// Entry for microdroid-specific apexd. This should be kept as minimal as
+-// possible.
+-
+-#include "apex_constants.h"
+-#define LOG_TAG "apexd-vm"
+-
+-#include <android-base/logging.h>
+-#include <android-base/properties.h>
+-#include <sys/stat.h>
+-#include <unistd.h>  // For getpagesize()
+-
+-#include "apexd.h"
+-#include "apexd_utils.h"
+-#include "com_android_apex_flags.h"
+-
+-static bool IsFileBackedMountSupported() {
+-  return com::android::apex::flags::erofs_file_backed_mount() &&
+-         getpagesize() == 4096 && android::apex::IsKernelAtLeast(6, 12);
+-}
+-
+-[[clang::no_destroy]] static const android::apex::ApexdConfig
+-    kMicrodroidConfig = {
+-        android::apex::kApexStatusSysprop,
+-        nullptr, /* apexd_changed_active_apexes_sysprop */
+-        {{android::apex::ApexPartition::System,
+-          android::apex::kApexPackageSystemDir}},
+-        // A bunch of things are not used in Microdroid, hence we use nullptr
+-        // instead of an actual value.
+-        nullptr, /* active_apex_data_dir */
+-        nullptr, /* decompression_dir */
+-        nullptr, /* ota_reserved_dir */
+-        nullptr, /* staged_session_dir */
+-        android::apex::kVmPayloadMetadataPartitionProp,
+-        nullptr,                      /* active_apex_selinux_ctx */
+-        {},                           /* brand_new_apex_config_dirs */
+-        nullptr,                      /* checkpoint_file */
+-        false,                        /* mount_before_data */
+-        false,                        /* uses_pinned_apex */
+-        IsFileBackedMountSupported(), /* file_backed_mount */
+-        nullptr,                      /* metadata_config_dir */
+-};
+-
+-int main(int argc, char** argv) {
+-  android::base::InitLogging(argv);
+-  android::base::SetMinimumLogSeverity(android::base::INFO);
+-
+-  // set umask to 022 so that files/dirs created are accessible to other
+-  // processes e.g.) /apex/apex-info-list.xml is supposed to be read by other
+-  // processes
+-  umask(022);
+-
+-  android::apex::SetConfig(kMicrodroidConfig);
+-
+-  if (android::base::GetBoolProperty("ro.debuggable", false)) {
+-    if (argc >= 2 && strcmp(argv[1], "--dump") == 0) {
+-      return android::apex::OnDump(
+-          std::vector<std::string>{argv + 2, argv + argc});
+-    }
+-  }
+-  return android::apex::OnStartInVmMode();
+-}

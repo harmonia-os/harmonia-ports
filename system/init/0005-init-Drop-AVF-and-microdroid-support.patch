@@ -1,0 +1,216 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: SnowyQuest <65355034+SnowyQuest@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 17:02:38 +0300
+Subject: [PATCH 5/5] init: Drop AVF and microdroid support
+
+Change-Id: I10dcb825b7af7bf7ec5c739d02c880f003de26c4
+---
+ init/Android.bp                |  2 --
+ init/block_dev_initializer.cpp |  4 ---
+ init/block_dev_initializer.h   |  1 -
+ init/first_stage_init.cpp      |  5 ----
+ init/first_stage_mount.cpp     | 53 ----------------------------------
+ init/selinux.cpp               | 18 ------------
+ 6 files changed, 83 deletions(-)
+
+diff --git a/init/Android.bp b/init/Android.bp
+index aaf5725f2..f4b237e93 100644
+--- a/init/Android.bp
++++ b/init/Android.bp
+@@ -180,7 +180,6 @@ libinit_cc_defaults {
+         "libapexd_flags",
+         "libinit_flags",
+         "libavb",
+-        "libavf_cc_flags",
+         "libbootloader_message",
+         "libmodprobe",
+         "libprocinfo",
+@@ -413,7 +412,6 @@ init_first_stage_cc_defaults {
+     static_libs: [
+         "libapexd_flags",
+         "libfs_avb",
+-        "libavf_cc_flags",
+         "libfs_mgr",
+         "libfec",
+         "libfec_rs",
+diff --git a/init/block_dev_initializer.cpp b/init/block_dev_initializer.cpp
+index 70ca0e495..174c0d686 100644
+--- a/init/block_dev_initializer.cpp
++++ b/init/block_dev_initializer.cpp
+@@ -221,10 +221,6 @@ bool BlockDevInitializer::InitDmDevice(const std::string& device) {
+     return InitDevice(syspath, device_name);
+ }
+ 
+-bool BlockDevInitializer::InitPlatformDevice(const std::string& dev_name) {
+-    return InitDevice("/sys/devices/platform", dev_name);
+-}
+-
+ bool BlockDevInitializer::InitHvcDevice(const std::string& dev_name) {
+     return InitDevice("/sys/devices/virtual/tty", dev_name);
+ }
+diff --git a/init/block_dev_initializer.h b/init/block_dev_initializer.h
+index bbd70bc72..47d0abc20 100644
+--- a/init/block_dev_initializer.h
++++ b/init/block_dev_initializer.h
+@@ -34,7 +34,6 @@ class BlockDevInitializer final {
+     bool InitDmUser(const std::string& name);
+     bool InitDevices(std::set<std::string> devices);
+     bool InitDmDevice(const std::string& device);
+-    bool InitPlatformDevice(const std::string& device);
+     bool InitHvcDevice(const std::string& device);
+     void InitLoopDevices();
+     bool InitUblkMiscDevices(const std::string& name);
+diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
+index 773f25e0c..986f81aaf 100644
+--- a/init/first_stage_init.cpp
++++ b/init/first_stage_init.cpp
+@@ -38,7 +38,6 @@
+ #include <android-base/logging.h>
+ #include <android-base/stringify.h>
+ #include <android-base/stringprintf.h>
+-#include <android/avf_cc_flags.h>
+ #include <fs_mgr.h>
+ #include <modprobe/modprobe.h>
+ #include <private/android_filesystem_config.h>
+@@ -350,10 +349,6 @@ int FirstStageMain(int argc, char** argv) {
+     CHECKCALL(mount("tmpfs", kSecondStageRes, "tmpfs", MS_NOEXEC | MS_NOSUID | MS_NODEV,
+                     "mode=0755,uid=0,gid=0"));
+ 
+-    if (IsMicrodroid() && android::virtualization::IsOpenDiceChangesFlagEnabled()) {
+-        CHECKCALL(mount("tmpfs", "/microdroid_resources", "tmpfs", MS_NOEXEC | MS_NOSUID | MS_NODEV,
+-                        "mode=0750,uid=0,gid=0"));
+-    }
+ #undef CHECKCALL
+ 
+     SetStdioToDevNull(argv);
+diff --git a/init/first_stage_mount.cpp b/init/first_stage_mount.cpp
+index 87bf6271a..afae869fd 100644
+--- a/init/first_stage_mount.cpp
++++ b/init/first_stage_mount.cpp
+@@ -34,7 +34,6 @@
+ #include <android-base/logging.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+-#include <android/avf_cc_flags.h>
+ #include <com_android_apex_flags.h>
+ #include <fs_avb/fs_avb.h>
+ #include <fs_mgr.h>
+@@ -110,11 +109,6 @@ bool FirstStageMount::DoFirstStageMount() {
+     return true;
+ }
+ 
+-// TODO: should this be in a library in packages/modules/Virtualization first_stage_init links?
+-static bool IsMicrodroidStrictBoot() {
+-    return access("/proc/device-tree/chosen/avf,strict-boot", F_OK) == 0;
+-}
+-
+ bool FirstStageMount::InitDevices() {
+     if (!block_dev_init_.InitBootDevicesFromPartUuid()) {
+         return false;
+@@ -131,14 +125,6 @@ bool FirstStageMount::InitDevices() {
+         return false;
+     }
+ 
+-    if (IsMicrodroid() && android::virtualization::IsOpenDiceChangesFlagEnabled()) {
+-        if (IsMicrodroidStrictBoot()) {
+-            if (!block_dev_init_.InitPlatformDevice("open-dice0")) {
+-                return false;
+-            }
+-        }
+-    }
+-
+     if (IsDmLinearEnabled()) {
+         auto super_symlink = "/dev/block/by-name/"s + super_partition_name_;
+         if (!android::base::Realpath(super_symlink, &super_path_)) {
+@@ -304,48 +290,9 @@ bool FirstStageMount::TrySwitchSystemAsRoot() {
+     return true;
+ }
+ 
+-static bool MaybeDeriveMicrodroidVendorDiceNode(Fstab* fstab) {
+-    std::optional<std::string> microdroid_vendor_block_dev;
+-    for (auto entry = fstab->begin(); entry != fstab->end(); entry++) {
+-        if (entry->mount_point == "/vendor") {
+-            microdroid_vendor_block_dev.emplace(entry->blk_device);
+-            break;
+-        }
+-    }
+-    if (!microdroid_vendor_block_dev.has_value()) {
+-        LOG(VERBOSE) << "No microdroid vendor partition to mount";
+-        return true;
+-    }
+-    // clang-format off
+-    const std::array<const char*, 8> args = {
+-        "/system/bin/derive_microdroid_vendor_dice_node",
+-                "--dice-driver", "/dev/open-dice0",
+-                "--microdroid-vendor-disk-image", microdroid_vendor_block_dev->data(),
+-                "--output", "/microdroid_resources/dice_chain.raw", nullptr,
+-    };
+-    // clang-format-on
+-    // ForkExecveAndWaitForCompletion calls waitpid to wait for the fork-ed process to finish.
+-    // The first_stage_console adds SA_NOCLDWAIT flag to the SIGCHLD handler, which means that
+-    // waitpid will always return -ECHLD. Here we re-register a default handler, so that waitpid
+-    // works.
+-    LOG(INFO) << "Deriving dice node for microdroid vendor partition";
+-    signal(SIGCHLD, SIG_DFL);
+-    if (ForkExecveAndWaitForCompletion(args[0], (char**)args.data()) != 0) {
+-        LOG(ERROR) << "Failed to derive microdroid vendor dice node";
+-        return false;
+-    }
+-    return true;
+-}
+-
+ bool FirstStageMount::MountPartitions() {
+     if (!TrySwitchSystemAsRoot()) return false;
+ 
+-    if (IsMicrodroid() && android::virtualization::IsOpenDiceChangesFlagEnabled()) {
+-        if (!MaybeDeriveMicrodroidVendorDiceNode(&fstab_)) {
+-            return false;
+-        }
+-    }
+-
+     if (!SkipMountingPartitions(&fstab_, true /* verbose */)) return false;
+ 
+     for (auto current = fstab_.begin(); current != fstab_.end();) {
+diff --git a/init/selinux.cpp b/init/selinux.cpp
+index d675601ec..510fec294 100644
+--- a/init/selinux.cpp
++++ b/init/selinux.cpp
+@@ -67,7 +67,6 @@
+ #include <android-base/result.h>
+ #include <android-base/strings.h>
+ #include <android-base/unique_fd.h>
+-#include <android/avf_cc_flags.h>
+ #include <com_android_apex_flags.h>
+ #include <fs_avb/fs_avb.h>
+ #include <fs_mgr.h>
+@@ -460,14 +459,6 @@ void SelinuxAvcLog(char* buf) {
+     TEMP_FAILURE_RETRY(send(fd.get(), &request, sizeof(request), 0));
+ }
+ 
+-int RestoreconIfExists(const char* path, unsigned int flags) {
+-    if (access(path, F_OK) != 0 && errno == ENOENT) {
+-        // Avoid error message for path that is expected to not always exist.
+-        return 0;
+-    }
+-    return selinux_android_restorecon(path, flags);
+-}
+-
+ }  // namespace
+ 
+ void SelinuxRestoreContext() {
+@@ -769,15 +760,6 @@ int SetupSelinux(char** argv) {
+ 
+     SelinuxSetEnforcement();
+ 
+-    if (IsMicrodroid() && android::virtualization::IsOpenDiceChangesFlagEnabled()) {
+-        // We run restorecon of /microdroid_resources while we are still in kernel context to avoid
+-        // granting init `tmpfs:file relabelfrom` capability.
+-        const int flags = SELINUX_ANDROID_RESTORECON_RECURSE;
+-        if (selinux_android_restorecon("/microdroid_resources", flags) == -1) {
+-            PLOG(FATAL) << "restorecon of /microdroid_resources failed";
+-        }
+-    }
+-
+     // We're in the kernel domain and want to transition to the init domain.  File systems that
+     // store SELabels in their xattrs, such as ext4 do not need an explicit restorecon here,
+     // but other file systems do.  In particular, this is needed for ramdisks such as the
