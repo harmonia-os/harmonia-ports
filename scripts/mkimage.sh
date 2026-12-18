@@ -1,50 +1,95 @@
 #!/usr/bin/env bash
+# Build a device's images the way Android's build does: install the device
+# package into a target-files directory (ROOT, SYSTEM, META, IMAGES) and let
+# releasetools (add_img_to_target_files, build_super_image) make the images.
+#
+# usage: mkimage.sh <device>
+#
+# device/<device>/misc_info.txt   releasetools board config (BoardConfig.mk equivalent)
+# device/<device>/prebuilt-images.txt   stock images taken from extract-images.sh
+# device/<device>/android-info.txt   optional board info, copied next to the images
 set -euo pipefail
+# Ownership of the installed files only exists inside one fakeroot session.
+[ -n "${FAKEROOTKEY:-}" ] || exec fakeroot -- bash "$0" "$@"
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPTS_DIR/lib/env.sh"
 
 DEVICE="${1:?usage: mkimage.sh <device>}"
-HOST_APK="$HOST_DIR/usr/sbin/apk"
+DEV_DIR="$PORTS_DIR/device/$DEVICE"
+PREBUILT="$STATE_DIR/prebuilt-images/$DEVICE"
 OUT="$PORTS_DIR/out/images/$DEVICE-$ARCH"
 WORK="$STATE_DIR/image-$DEVICE-$ARCH"
+TF="$WORK/target_files"
 ROOT="$WORK/rootfs"
-RAMDISK="$WORK/ramdisk"
-DATA_MB="${DATA_MB:-256}"
+IMGTOOLS="$HOST_DIR/lib/imgtools"
 
-rm -rf "$WORK"
-mkdir -p "$ROOT/etc/apk/keys" "$RAMDISK" "$OUT"
+[ -f "$DEV_DIR/misc_info.txt" ] || { echo "missing $DEV_DIR/misc_info.txt" >&2; exit 1; }
+export PATH="$HOST_BIN:$PATH"
+
+rm -rf "$WORK" "$OUT"
+mkdir -p "$ROOT/etc/apk/keys" "$TF"/{META,IMAGES} "$OUT"
 cp "$KEYS_DIR"/*.pub "$ROOT/etc/apk/keys/"
 
-fakeroot -- bash -euo pipefail -c '
-"$1" --root "$2" --arch "$3" --keys-dir "$4" --repository "$5" \
-	--initdb --no-scripts --no-cache add "device-$6"
-rm -rf "$2/var/cache/apk"
-size=$(( $(du -sm "$2" | cut -f1) * 13 / 10 + 64 ))
-mkfs.ext4 -q -F -L system -E root_owner=0:0 -d "$2" "$7/system.ext4" "${size}M"
-mkfs.ext4 -q -F -L data "$7/data.ext4" "$8M"
-' _ "$HOST_APK" "$ROOT" "$ARCH" "$KEYS_DIR" "$PORTS_DIR/out/packages" "$DEVICE" "$WORK" "$DATA_MB"
+echo ">>> installing device-$DEVICE"
+"$HOST_DIR/usr/sbin/apk" --root "$ROOT" --arch "$ARCH" --keys-dir "$KEYS_DIR" \
+	--repository "$PORTS_DIR/out/packages" --initdb --no-scripts --no-cache \
+	add "device-$DEVICE"
+rm -rf "$ROOT/var/cache/apk"
 
-mkdir -p "$RAMDISK"/{dev,proc,sys,mnt,debug_ramdisk,second_stage_resources,metadata,system,lib/modules}
-cp "$ROOT/init" "$RAMDISK/init"
-cp "$ROOT"/vendor/etc/fstab.* "$RAMDISK/" 2>/dev/null || true
-cp "$ROOT"/vendor/lib/modules/* "$RAMDISK/lib/modules/" 2>/dev/null || true
-(cd "$RAMDISK" && find . -print0 | LC_ALL=C sort -z |
-	cpio --null -o -H newc -R 0:0 --quiet | gzip -9n) > "$OUT/ramdisk.img"
-cp "$WORK/system.ext4" "$OUT/system.img"
-if [ ! -e "$ROOT/boot/kernel" ]; then
-	echo ">>> $OUT: ramdisk.img system.img"
-	exit 0
+# Split the rootfs into target-files ROOT/ and SYSTEM/, keeping ownership in
+# fs_config files as Android's fs_config tool would write them.
+bash -euo pipefail -c '
+cd "$1"
+find . ! -path "./system" ! -path "./system/*" -printf "%P %U %G %#m\n" | sort > "$2/META/root_filesystem_config.txt"
+find system -printf "%p %U %G %#m\n" | sort > "$2/META/filesystem_config.txt"
+mkdir -p "$2/ROOT" "$2/SYSTEM"
+cp -a system/. "$2/SYSTEM/"
+tar -C . --exclude=./system -cf - . | tar -C "$2/ROOT" -xf -
+' _ "$ROOT" "$TF"
+
+# The first-stage ramdisk: init, the device fstab and its first-stage modules.
+r="$WORK/RAMDISK"
+mkdir -p "$r"/{dev,proc,sys,mnt,debug_ramdisk,second_stage_resources,metadata,system,lib/modules}
+cp "$ROOT/init" "$r/init"
+cp "$ROOT"/vendor/etc/fstab.* "$r/" 2>/dev/null || true
+cp "$ROOT"/vendor/lib/modules/* "$r/lib/modules/" 2>/dev/null || true
+if grep -qx "init_boot=true" "$DEV_DIR/misc_info.txt"; then
+	mkdir -p "$TF/INIT_BOOT"
+	cp -a "$WORK/RAMDISK" "$TF/INIT_BOOT/RAMDISK"
 fi
-cp "$ROOT/boot/kernel" "$ROOT/boot/cmdline" "$OUT/"
+mkbootfs "$WORK/RAMDISK" | gzip -9n > "$OUT/ramdisk.img"
 
-sys_mb=$(( $(stat -c %s "$WORK/system.ext4") / 1048576 ))
-disk="$OUT/disk.img"
-rm -f "$disk"
-truncate -s $(( sys_mb + DATA_MB + 8 ))M "$disk"
-sgdisk -o -a 2048 \
-	-n 1:2048:+${sys_mb}M -c 1:system \
-	-n 2:0:0 -c 2:data "$disk" >/dev/null
-start() { sgdisk -i "$1" "$disk" | sed -n 's/^First sector: \([0-9]*\).*/\1/p'; }
-dd if="$WORK/system.ext4" of="$disk" bs=512 seek="$(start 1)" conv=notrunc status=none
-dd if="$WORK/data.ext4" of="$disk" bs=512 seek="$(start 2)" conv=notrunc status=none
-echo ">>> $OUT: kernel ramdisk.img disk.img ($(du -h "$disk" | cut -f1))"
+# misc_info: the device's board config plus host tool locations.
+sed "s|=external/avb/|=$IMGTOOLS/avb/|" "$DEV_DIR/misc_info.txt" > "$TF/META/misc_info.txt"
+cat >> "$TF/META/misc_info.txt" <<EOF
+mke2fs_config=$IMGTOOLS/ext4_utils/mke2fs.conf
+EOF
+
+if [ -f "$DEV_DIR/prebuilt-images.txt" ]; then
+	while read -r img; do
+		[ -n "$img" ] || continue
+		[ -f "$PREBUILT/$img.img" ] || {
+			echo "missing $PREBUILT/$img.img: run scripts/extract-images.sh $DEVICE <stock>" >&2
+			exit 1
+		}
+		cp --sparse=always "$PREBUILT/$img.img" "$TF/IMAGES/$img.img"
+	done < "$DEV_DIR/prebuilt-images.txt"
+fi
+
+echo ">>> add_img_to_target_files"
+add_img_to_target_files --add_missing "$TF"
+
+if grep -qx "build_super_partition=true" "$TF/META/misc_info.txt"; then
+	echo ">>> build_super_image"
+	build_super_image "$TF" "$TF/IMAGES/super.img"
+	for p in $(sed -n 's/^dynamic_partition_list=//p' "$TF/META/misc_info.txt"); do
+		rm -f "$TF/IMAGES/$p.img"
+	done
+fi
+
+cp --sparse=always "$TF"/IMAGES/*.img "$OUT/"
+cp "$TF/META/misc_info.txt" "$OUT/"
+[ -f "$DEV_DIR/android-info.txt" ] && cp "$DEV_DIR/android-info.txt" "$OUT/"
+[ -e "$ROOT/boot/kernel" ] && cp "$ROOT/boot/kernel" "$ROOT/boot/cmdline" "$OUT/"
+echo ">>> $OUT:"
+ls "$OUT"
