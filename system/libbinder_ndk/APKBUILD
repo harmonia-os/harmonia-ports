@@ -28,3 +28,8 @@ build() {
 package() {
 	DESTDIR="$pkgdir" meson install -C output
 }
+
+sha512sums="
+ae4576441ffb57e9ae8826a3b6670baef3da50dce89df373ffc0b0f1502af3ed834774cfe7682d40565bff2ec935f133adca0e21fb39144517c0e515c1233268  native-libbinder_ndk-d4ca78aa950caed41e5656cf65bf9593d4d4710b.tar
+f993bd93f30fc0ec1d347b1cd876a52a199e692667d8cf5379dfd6980d90ba11edae976fe1d56bc1442bb60d993276dc6d36dbc87c3bdbb008049883d36f0ad5  meson.build
+"
