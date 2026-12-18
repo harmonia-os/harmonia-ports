@@ -1,0 +1,3 @@
+option('jsoncpp_dir', type: 'string')
+option('hwbinder_include', type: 'string')
+option('core_dir', type: 'string')

@@ -71,6 +71,8 @@ if [ ! -x "$HOST_BIN/pkg-config" ]; then
 unset PKG_CONFIG_SYSROOT_DIR
 export PKG_CONFIG_LIBDIR="$HOST_DIR/lib/pkgconfig:$HOST_DIR/share/pkgconfig"
 export PKG_CONFIG_PATH=""
+# The host prefix is pkgconf's own default prefix; keep its -I/-L flags.
+export PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 PKG_CONFIG_ALLOW_SYSTEM_LIBS=1
 exec "$HOST_BIN/pkgconf" "\$@"
 EOF
   chmod +x "$HOST_BIN/pkg-config"

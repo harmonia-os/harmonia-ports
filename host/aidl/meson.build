@@ -2,37 +2,7 @@ project('aidl', 'cpp',
   version: '17.0.0',
   default_options: ['cpp_std=gnu++23', 'warning_level=0'])
 
-liblog_dir = get_option('liblog_dir')
-libbase_dir = get_option('libbase_dir')
-fmtlib_dir = get_option('fmtlib_dir')
-
-fmt_inc = include_directories(fmtlib_dir / 'include')
-log_inc = include_directories(liblog_dir / 'include')
-base_inc = include_directories(libbase_dir / 'include')
-cutils_inc = include_directories(get_option('cutils_include'))
-
-fmtlib = static_library('fmt', fmtlib_dir / 'src/format.cc',
-  include_directories: fmt_inc, cpp_args: ['-fno-exceptions'])
-
-liblog = static_library('log',
-  files(liblog_dir / 'log_event_list.cpp', liblog_dir / 'log_event_write.cpp',
-        liblog_dir / 'logger_name.cpp', liblog_dir / 'logger_read.cpp',
-        liblog_dir / 'logger_write.cpp', liblog_dir / 'logprint.cpp',
-        liblog_dir / 'properties.cpp'),
-  include_directories: [log_inc, base_inc, cutils_inc],
-  cpp_args: ['-DLIBLOG_LOG_TAG=1006', '-DSNET_EVENT_LOG_TAG=1397638484',
-             '-DANDROID_DEBUGGABLE=0'])
-
-libbase_srcs = []
-foreach f : ['chrono_utils', 'cmsg', 'file', 'hex', 'logging', 'mapped_file',
-             'parsebool', 'parsenetaddress', 'posix_strerror_r', 'process',
-             'properties', 'result', 'stringprintf', 'strings', 'threads',
-             'test_utils', 'errors_unix']
-  libbase_srcs += libbase_dir / f + '.cpp'
-endforeach
-libbase = static_library('base', libbase_srcs,
-  include_directories: [base_inc, log_inc, fmt_inc],
-  cpp_args: ['-D_FILE_OFFSET_BITS=64'])
+base_dep = dependency('libbase')
 
 gtest_dir = get_option('gtest_dir')
 gtest_inc = include_directories(gtest_dir / 'include')
@@ -65,8 +35,8 @@ foreach f : ['aidl_checkapi', 'aidl_const_expressions', 'aidl_dumpapi',
 endforeach
 
 executable('aidl', aidl_srcs, parser, lexer,
-  include_directories: [include_directories('.', 'include'), base_inc, log_inc,
-                        fmt_inc, gtest_inc],
+  include_directories: [include_directories('.', 'include'), gtest_inc],
   cpp_args: ['-DPLATFORM_SDK_VERSION=37'],
-  link_with: [libbase, liblog, fmtlib, gtest],
+  link_with: gtest,
+  dependencies: base_dep,
   install: true)

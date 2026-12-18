@@ -1,0 +1,30 @@
+# Android binder NDK library (libbinder_ndk), built without Soong.
+pkgname=libbinder_ndk
+pkgver=17.0.0
+pkgrel=0
+_native=d4ca78aa950caed41e5656cf65bf9593d4d4710b   # harmonia-os android_frameworks_native, harmonia-main
+pkgdesc="Android binder NDK library"
+url="https://github.com/harmonia-os/android_frameworks_native"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbinder liblog libutils"
+makedepends="libbinder libbase liblog libutils"
+options="!check"
+source="
+	native-libbinder_ndk-$_native.tar::git+https://github.com/harmonia-os/android_frameworks_native#commit=$_native&path=libs/binder/ndk,libs/binder/include_private,libs/binder/Utils.h,libs/binder/BuildFlags.h
+	meson.build
+	"
+builddir="$srcdir/native-libbinder_ndk-$_native/libs/binder/ndk"
+
+prepare() {
+	cp "$srcdir"/meson.build .
+}
+
+build() {
+	android-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}

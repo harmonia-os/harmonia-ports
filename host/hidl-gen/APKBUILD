@@ -1,0 +1,43 @@
+# HIDL code generator for the build host, built without Soong.
+# Requires host/libbase.
+pkgname=hidl-gen
+pkgver=17.0.0
+_hidl=5d0e05e6535fea94a674a359102bdd42944714f4       # AOSP platform/system/tools/hidl
+_jsoncpp=97cca484243e0dadc1da054e63823a5ce7478e54    # AOSP platform/external/jsoncpp
+_hwbinder=2f5282448223b97c541181a5b94a05c2ac17ff17   # AOSP platform/system/libhwbinder
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9       # LineageOS android_system_core, lineage-24.0
+source="
+	hidl-$_hidl.tar::git+https://android.googlesource.com/platform/system/tools/hidl#commit=$_hidl
+	jsoncpp-$_jsoncpp.tar::git+https://android.googlesource.com/platform/external/jsoncpp#commit=$_jsoncpp&path=include,src/lib_json
+	hwbinder-include-$_hwbinder.tar::git+https://android.googlesource.com/platform/system/libhwbinder#commit=$_hwbinder&path=include
+	core-libutils-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libutils/include,libutils/binder/include
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/hidl-$_hidl"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	host-meson \
+		-Djsoncpp_dir="$srcdir/jsoncpp-$_jsoncpp" \
+		-Dhwbinder_include="$srcdir/hwbinder-include-$_hwbinder/include" \
+		-Dcore_dir="$srcdir/core-libutils-$_core" \
+		. output
+	meson compile -C output
+}
+
+package() {
+	meson install -C output
+}
+
+sha512sums="
+033a77552a2cd1e1aecee1b06c929848a3a0834d60f4b6117e0c1aaf89c5cf65a647c1b63403f2d552cbc9ef856ba6c97ebcf979819963d09790c518450ffaaf  core-libutils-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+7849c0b45c1c73395d366d4e98f49587c0157a51a0e8850008e8f2382644e0a09807618a8b1220dfe6d2bf2a4d23246728cbc1cba8d017195fff3a0c9ee2856a  hidl-5d0e05e6535fea94a674a359102bdd42944714f4.tar
+12c9d4d330813259b18ee04de79bb6196b3cfd2995d47ce8dc93fc25ff4d6f6ee1b7112222d7c52907f4c3bdc3bf00a9aa0d5eccbd44417c6e8868e1d74c4439  hwbinder-include-2f5282448223b97c541181a5b94a05c2ac17ff17.tar
+49520309e10b14190f64c273e591fa9a5161816bd15945a4301e9d9f7dc657557e429a34bb5d4ec4925100bd94042d8aed91ce51840409fd1dfb290c97ab3108  jsoncpp-97cca484243e0dadc1da054e63823a5ce7478e54.tar
+63ed93eb245cbf2e7c08ba4bd1045d8e1253f229c9589878bf680d648aa74ff29ec64d5d62914c69e649a731fff1e257d99cdca12eda5f8e9049792fe075486a  meson.build
+e639af4b6bd3e6865e5184a1d65062b1e84ff7bf3324cf0753b2167038f9ad170ea95650b9acb8715526b867d4025d74ae5add31841fd7e6e64521470cd73205  meson_options.txt
+"

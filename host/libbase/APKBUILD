@@ -1,0 +1,42 @@
+# Static liblog + libbase (with fmtlib) for host build tools.
+pkgname=libbase
+pkgver=17.0.0
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8   # LineageOS android_system_logging, lineage-24.0
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937   # AOSP platform/system/libbase
+_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed    # AOSP platform/external/fmtlib
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9      # LineageOS android_system_core, lineage-24.0
+source="
+	logging-$_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_logging&path=liblog
+	libbase-src-$_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_libbase
+	fmtlib-$_fmtlib.tar::git+https://android.googlesource.com/platform/external/fmtlib#commit=$_fmtlib&path=include,src/format.cc,LICENSE
+	core-libcutils-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=libcutils,libprocessgroup/include
+	meson.build
+	meson_options.txt
+	"
+builddir="$srcdir/libbase-src-$_libbase"
+
+prepare() {
+	cp "$srcdir"/meson.build "$srcdir"/meson_options.txt .
+}
+
+build() {
+	host-meson \
+		-Dliblog_dir="$srcdir/logging-$_logging/liblog" \
+		-Dfmtlib_dir="$srcdir/fmtlib-$_fmtlib" \
+		-Dcutils_include="$srcdir/core-libcutils-$_core/libcutils/include" \
+		. output
+	meson compile -C output
+}
+
+package() {
+	meson install -C output
+}
+
+sha512sums="
+0a680d20f96e66225d68b25bc231b6caa470bf0409090d1ade2e6ce1c6005bf915663148b64012dc91e45105e9f97d2ebf280021cb76e46661a58e7591b9096d  core-libcutils-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+c5f4fcc2ec8d033f3ce859e9db08c2201414962b539bc7d543f39ed70f8a85d0f0911647de17ecb679b53b093f85e653af8b31a34e61818885cfb977cda29f4c  fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+bbda36c036eecb6c988535210c86a3e0591203b88710b493893c459d2b64be41cc62f6de5de50cf4f2e1fe0a72db5e60667d0f13d6919db2a87ece71fac4fe2d  libbase-src-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+a7fbbc48714bf6015341d521c243d793060cacfb156065a7aa96e6dd342795f00dde80a50845c668255df791de7ac663a62fe61e6ccb4fc9665bbb03cbc3b01a  meson.build
+279d987ee5f7fe50da3fd50970c0266743dbd2ae99bebef90df0f93867617dabb01fa2eb797ba06c080c6cc145d7fa80a1c70e6631c625f4655d636bef0211d9  meson_options.txt
+"

@@ -20,7 +20,12 @@ SRCDEST="$APORTS_DIR/src-cache"
 
 export PATH="$HOST_DIR/bin:$PATH"
 export PKG_CONFIG_PATH="$HOST_DIR/lib/pkgconfig"
-export CC="${HOST_CC:-clang}" CXX="${HOST_CXX:-clang++}"
+# Host tools use the same Clang and a static libc++, as Soong does for host.
+HARMONIA_OS="${HARMONIA_OS:-$(cd "$TOOLS_DIR/../../harmonia-os" && pwd)}"
+CLANG_DIR="${CLANG_DIR:-$HARMONIA_OS/prebuilts/clang/host/linux-x86/clang-r584948b}"
+export CC="$CLANG_DIR/bin/clang" CXX="$CLANG_DIR/bin/clang++"
+export CXXFLAGS="-stdlib=libc++"
+export LDFLAGS="-fuse-ld=lld -stdlib=libc++ -static-libstdc++ -L$CLANG_DIR/lib/x86_64-unknown-linux-gnu"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-0}"
 
 host-meson() {

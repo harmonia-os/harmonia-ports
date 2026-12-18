@@ -1,5 +1,1 @@
-option('liblog_dir', type: 'string')
-option('libbase_dir', type: 'string')
-option('fmtlib_dir', type: 'string')
-option('cutils_include', type: 'string')
 option('gtest_dir', type: 'string')
