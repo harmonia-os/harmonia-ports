@@ -1,0 +1,7 @@
+boot
+vendor_boot
+vendor
+odm
+vendor_dlkm
+odm_dlkm
+system_dlkm
