@@ -1,0 +1,34 @@
+pkgname=extract-utils
+pkgver=24.0
+_eu=cb1891793d55bc15f1b5b0ee9a2490c819f60d0f
+source="
+	extract-utils-$_eu.tar::git+https://github.com/LineageOS/android_tools_extract-utils#commit=$_eu
+	0001-extract-Take-firmware-partitions-from-super.img-too.patch
+	0002-lp-Find-a-partition-s-slot-by-its-suffix.patch
+	"
+builddir="$srcdir/extract-utils-$_eu"
+
+prepare() {
+	for p in 0001-extract-Take-firmware-partitions-from-super.img-too.patch \
+		0002-lp-Find-a-partition-s-slot-by-its-suffix.patch; do
+		patch -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
+	done
+}
+
+build() {
+	:
+}
+
+# Device trees' extract-files.py expect it at tools/extract-utils of the
+# tree root, as in a LineageOS checkout.
+package() {
+	rm -rf "$PORTS_DIR"/tools/extract-utils
+	mkdir -p "$PORTS_DIR"/tools
+	cp -r . "$PORTS_DIR"/tools/extract-utils
+}
+
+sha512sums="
+15d91ca5de943cbfd3a4d61f89fd1bc65bc1c9f5abd2a3e68c8dd4be39409cc96a488e3a1a04c36c585e7902c6be9aa2336f283b228f0c3bf5b6d4d1bd5aa7e4  extract-utils-cb1891793d55bc15f1b5b0ee9a2490c819f60d0f.tar
+4fa4aa3b2143ecbbe4ccd075bea344016f9190b2429e2b6d5b63ef86526a91e08ffa49762978e4f681fbef881359084d19db3154b3dbe87c28db866318140a09  0001-extract-Take-firmware-partitions-from-super.img-too.patch
+b3041cac9f6c61f2062cee988b433cf690e0847b535e7785fcc64ea73b5d55f241e0d72960ee06f0a52b8dfdfdeb37cb0d2bd299356e1444bc22a8a1fcea55ad  0002-lp-Find-a-partition-s-slot-by-its-suffix.patch
+"

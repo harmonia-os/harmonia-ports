@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Harmonia <harmonia@localhost>
+Date: Fri, 18 Dec 2026 22:30:43 +0300
+Subject: [PATCH] lp: Find a partition's slot by its suffix
+
+---
+ extract_utils/lp.py | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/extract_utils/lp.py b/extract_utils/lp.py
+index 71c93c3..13f3839 100644
+--- a/extract_utils/lp.py
++++ b/extract_utils/lp.py
+@@ -141,7 +141,13 @@ class LpImageError(Exception):
+ 
+ 
+ def is_partition_for_slot(partition: LpMetadataPartition, slot: int):
+-    return partition.group_index == slot + 1
++    # A super image may hold several groups per slot, so go by the
++    # partition's slot suffix rather than by its group's index.
++    decoded_name = partition.name.decode('utf-8')
++    if len(decoded_name) < 2 or decoded_name[-2] != '_':
++        return True
++
++    return decoded_name[-1] == chr(ord('a') + slot)
+ 
+ 
+ def remove_partition_suffix(partition: LpMetadataPartition, slot: int = 0):
