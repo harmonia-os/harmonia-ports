@@ -254,7 +254,7 @@ MERGE_LISTS = {'srcs', 'exclude_srcs', 'cflags', 'cppflags', 'conlyflags',
 
 def merge(dst, src):
     for k, v in src.items():
-        if k in MERGE_LISTS and isinstance(v, list):
+        if isinstance(v, list) and isinstance(dst.get(k), list):
             dst[k] = dst.get(k, []) + v
         elif isinstance(v, dict) and isinstance(dst.get(k), dict):
             merge(dst[k], v)
@@ -283,6 +283,27 @@ def apply_variants(props, cfg, link):
         if cfg.flags.get(var):
             merge(out, apply_variants(val, cfg, link))
     return out
+
+
+def expand_globs(top, srcs, excludes):
+    import glob as g
+    def walk(pats):
+        out = []
+        for x in pats:
+            if '*' in x and not x.startswith('gen:'):
+                hits = sorted(os.path.relpath(h, top) for h in
+                              g.glob(os.path.join(top, x), recursive=True))
+                out += [h for h in hits if os.path.isfile(os.path.join(top, h))]
+            else:
+                out.append(x)
+        return out
+    ex = set(walk(excludes))
+    seen, res = set(), []
+    for x in walk(srcs):
+        if x not in ex and x not in seen:
+            seen.add(x)
+            res.append(x)
+    return res
 
 
 def flatten(top, bpfiles, name, cfg, link):
@@ -316,19 +337,38 @@ def flatten(top, bpfiles, name, cfg, link):
             merge(out, build(dflt, seen + (n,)))
         own = apply_variants(props, cfg, link)
         own.pop('defaults', None)
-        merge(out, own)
-        # local paths of this module are relative to its own directory
-        for key in ('srcs', 'exclude_srcs', 'local_include_dirs', 'export_include_dirs'):
+        # Make paths top-relative: local paths are relative to the module's
+        # own directory, ':name' refers to a filegroup (expanded) or a
+        # generator (kept as 'gen:name').
+        for key in ('srcs', 'exclude_srcs', 'local_include_dirs',
+                    'export_include_dirs', 'version_script'):
             if key in own:
-                out.setdefault('_dirs', {}).setdefault(key, []).append(d)
+                own[key] = expand(own[key], d)
+        own['include_dirs'] = own.get('include_dirs', []) + own.pop('local_include_dirs', [])
+        merge(out, own)
         return out
+
+    def expand(v, d):
+        single = isinstance(v, str)
+        out = []
+        for x in ([v] if single else v):
+            if x.startswith(':') or x.startswith('//'):
+                ref = x.split(':')[-1].split('{')[0]
+                if ref in mods and mods[ref][0] == 'filegroup':
+                    fd, fp = mods[ref][1], mods[ref][2]
+                    base = os.path.join(fd, fp.get('path', ''))
+                    out += expand([os.path.join(fp.get('path', ''), s) if not s.startswith(':') else s
+                                   for s in fp.get('srcs', [])], fd)
+                else:
+                    out.append('gen:' + ref)
+            else:
+                out.append(os.path.normpath(os.path.join(d, x)))
+        return out[0] if single and len(out) == 1 else out
 
     mtype, d, _ = mods[name]
     res = build(name)
     res['_type'], res['_dir'] = mtype, d
-    res.pop('_dirs', None)
-    if 'exclude_srcs' in res:
-        res['srcs'] = [s for s in res.get('srcs', []) if s not in res['exclude_srcs']]
+    res['srcs'] = expand_globs(top, res.get('srcs', []), res.get('exclude_srcs', []))
     return res, mods
 
 
