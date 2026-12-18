@@ -126,12 +126,36 @@ class Gen:
             sysd += s
         return norm, sysd
 
+    def exported_cflags(self, name, seen=None):
+        seen = seen if seen is not None else set()
+        name = name.split(':')[-1]
+        if name in seen or name not in self.mods or name in self.sysroot_libs:
+            return []
+        seen.add(name)
+        r = self.flat(name, 'static')
+        out = [a for f in r.get('export_cflags', []) for a in f.split()]
+        for key in ('export_header_lib_headers', 'export_static_lib_headers',
+                    'export_shared_lib_headers', 'whole_static_libs'):
+            for dep in r.get(key, []):
+                out += self.exported_cflags(dep, seen)
+        return out
+
+    def dep_cflags(self, m):
+        out = []
+        for dep in (m.get('header_libs', []) + m.get('static_libs', []) +
+                    m.get('whole_static_libs', []) + m.get('shared_libs', [])):
+            out += self.exported_cflags(dep)
+        return list(dict.fromkeys(out))
+
     def includes(self, m):
         norm = list(m.get('export_include_dirs', [])) + list(m.get('include_dirs', []))
         sysd = []
         deps = (m.get('header_libs', []) + m.get('static_libs', []) +
                 m.get('whole_static_libs', []) + m.get('shared_libs', []) +
                 ([] if self.cfg.host else ALWAYS_HEADERS))
+        if any(x.endswith('.proto') for x in m.get('srcs', [])):
+            kind = (m.get('proto') or {}).get('type', 'lite')
+            deps = deps + ['libprotobuf-cpp-full' if kind == 'full' else 'libprotobuf-cpp-lite']
         for dep in deps:
             n, s = self.exports(dep)
             norm += n
@@ -190,7 +214,14 @@ class Gen:
         for tok in shlex.split(cmd):
             m = re.fullmatch(r'@LOCATION:([^@]+)@', tok)
             if m:
-                tool = self.mods[m.group(1)]
+                tname = m.group(1).lstrip(':')
+                if tname in p.get('tool_files', []) or tname not in self.mods:
+                    args.append('@TOOL@' + os.path.normpath(os.path.join(d, tname)))
+                    continue
+                tool = self.mods[tname]
+                if tool[0] == 'cc_binary':
+                    args.append('@EXE@' + self.native_tool(tname))
+                    continue
                 main = tool[2].get('main') or tool[2]['srcs'][0]
                 args += ['python3', '@TOOL@' + os.path.normpath(os.path.join(tool[1], main))]
             elif tok == '$(in)':
@@ -200,8 +231,8 @@ class Gen:
             else:
                 args.append(tok)
         var = 'gen_' + ident(name)
-        cmdl = '[' + ', '.join("files(%s)" % q(x[6:]) if x.startswith('@TOOL@') else q(x)
-                               for x in args) + ']'
+        cmdl = '[' + ', '.join("files(%s)" % q(x[6:]) if x.startswith('@TOOL@') else
+                               x[5:] if x.startswith('@EXE@') else q(x) for x in args) + ']'
         self.out.append('%s = custom_target(%s,\n  input: %s,\n  output: %s,\n  command: %s,%s)\n' % (
             var, q(name), qlist(inputs, '  '), q(p['out'][0]), cmdl,
             '\n  capture: true,' if capture else ''))
@@ -209,12 +240,34 @@ class Gen:
         return var
 
 
+    def native_tool(self, name):
+        var = 'tool_' + ident(name)
+        if var in self.emitted:
+            return var
+        self.emitted.add(var)
+        m = self.flat(name, 'static')
+        srcs = [s for s in self.sources(m)]
+        gens = [x for x in srcs if x.startswith('gen_')]
+        files = [x for x in srcs if not x.startswith('gen_')]
+        hdrs = [self.genrule(h) for h in m.get('generated_headers', [])]
+        incs = list(dict.fromkeys([m['_dir']] + list(m.get('local_include_dirs', [])) +
+                                  list(m.get('export_include_dirs', []))))
+        self.out.append("%s = executable(%s,\n  %s,%s\n  include_directories: include_directories(%s),\n"
+                        "  native: true)\n" % (
+            var, q(name + '_native'), qlist(files, '  '),
+            ''.join('\n  ' + x + ',' for x in gens + hdrs), qlist(incs, '  ')))
+        return var
+
     def static(self, name):
         var = 'lib_' + ident(name)
         name = name.split(':')[-1]
         var = 'lib_' + ident(name)
         if name in self.sysroot_libs:
             return None
+        if self.mods.get(name, ('',))[0] in ('cc_aconfig_library', 'cc_library_headers'):
+            return None
+        if name.startswith('lib') and self.mods.get(name[3:], ('',))[0] == 'sysprop_library':
+            return self.sysprop(name)
         if name not in self.mods or not self.mods[name][0].startswith('cc_') \
                 or name in self.externals_wanted:
             self.externals.add(name)
@@ -227,6 +280,27 @@ class Gen:
         self.static_lib_body(var, name, m, whole)
         return var
 
+    def sysprop(self, name):
+        var = 'lib_' + ident(name)
+        if name in self.done:
+            return var
+        self.done.add(name)
+        _, d, p = self.mods[name[3:]]
+        src = os.path.normpath(os.path.join(d, p['srcs'][0]))
+        stem = os.path.basename(src)
+        gname = 'sysprop_' + ident(name)
+        self.out.append("gen_%s = custom_target(%s,\n  input: %s,\n  output: [%s, %s],\n"
+                        "  command: [sysprop_cpp, '--header-dir', '@OUTDIR@', '--public-header-dir',\n"
+                        "    '@PRIVATE_DIR@', '--source-dir', '@OUTDIR@', '--include-name', %s, '@INPUT@'])\n" % (
+            gname, q(gname), q(src), q(stem + '.cpp'), q(stem + '.h'), q(stem + '.h')))
+        self.gens[gname] = 'gen_' + gname
+        self.uses_sysprop = True
+        m = {'_dir': d, 'srcs': ['gen:' + gname], 'shared_libs': ['libbase', 'liblog'],
+             'include_build_directory': False}
+        self.static_lib_body(var, name, m, [])
+        return var
+
+    uses_sysprop = False
     emitted = set()
     externals = set()
     externals_wanted = set()
@@ -270,9 +344,20 @@ class Gen:
         base = os.path.splitext(os.path.relpath(path, m['_dir']))[0]
         kind = (m.get('proto') or {}).get('type', 'lite')
         out = 'lite:@OUTDIR@' if kind == 'lite' else '@OUTDIR@'
-        self.out.append('%s = custom_target(%s,\n  input: %s,\n  output: [%s, %s],\n'
-                        "  command: [protoc, '--cpp_out=%s', '-I@CURRENT_SOURCE_DIR@/' + %s, '@INPUT@'])\n" % (
-            var, q(ident(path)), q(path), q(base + '.pb.cc'), q(base + '.pb.h'), out, q(m['_dir'])))
+        if (m.get('proto') or {}).get('canonical_path_from_root', True):
+            nested = os.path.splitext(path)[0]
+            base = os.path.basename(nested)
+            self.out.append('%s = custom_target(%s,\n  input: %s,\n  output: [%s, %s],\n'
+                            "  command: ['sh', '-c', '\"$1\" --cpp_out=%s -I\"$2\" \"$3\" && "
+                            "cp \"$4/%s.pb.cc\" \"$4/%s.pb.h\" \"$4\"', 'protoc', protoc, "
+                            "'@CURRENT_SOURCE_DIR@', '@INPUT@', '@OUTDIR@'])\n" % (
+                var, q(ident(path)), q(path), q(base + '.pb.cc'), q(base + '.pb.h'),
+                out.replace('@OUTDIR@', '$4'), nested, nested))
+            self.canonical_protos = True
+        else:
+            self.out.append('%s = custom_target(%s,\n  input: %s,\n  output: [%s, %s],\n'
+                            "  command: [protoc, '--cpp_out=%s', '-I@CURRENT_SOURCE_DIR@/' + %s, '@INPUT@'])\n" % (
+                var, q(ident(path)), q(path), q(base + '.pb.cc'), q(base + '.pb.h'), out, q(m['_dir'])))
         self.gens[path] = var
         self.mods.setdefault(path, ('proto', m['_dir'], {'out': [base + '.pb.cc']}))
         self.uses_protoc = True
@@ -289,6 +374,7 @@ class Gen:
         m = dict(m)
         for k in ('cflags', 'conlyflags', 'cppflags', 'asflags'):
             m[k] = [a for f in m.get(k, []) for a in f.split()]
+        m['cflags'] = m['cflags'] + [f for f in self.dep_cflags(m) if f not in m['cflags']]
         ext = m.get('_dir', '').startswith(('external/', 'vendor/', 'hardware/'))
         pre = GLOBAL_CFLAGS + (EXTERNAL_CFLAGS if ext else [])
         post = NO_OVERRIDE_CFLAGS + (NO_OVERRIDE_EXTERNAL_CFLAGS if ext else [])
@@ -304,14 +390,16 @@ class Gen:
         return c, cpp, asm
 
     uses_protoc = False
+    canonical_protos = False
     global_includes = GLOBAL_INCLUDES
+    explicit_global_includes = False
 
     def static_lib_body(self, var, name, m, whole):
         srcs = self.sources(m)
         norm, sysd = self.includes(m)
         if m.get('include_build_directory', True) and m.get('_dir'):
             norm = norm + [m['_dir']] if m['_dir'] not in norm else norm
-        if not self.cfg.host and not self.on_sysroot():
+        if self.explicit_global_includes or (not self.cfg.host and not self.on_sysroot()):
             norm = norm + [d for d in self.global_includes
                            if d not in norm and os.path.isdir(os.path.join(self.top, d))]
         c, cpp, asm = self.args(m, None)
@@ -426,9 +514,54 @@ class Gen:
                 var, q(pfx + base + '.so.hashed'), var, q(pfx + base + '.so')))
         return var
 
+    SYSTEM_LIBS = ('libc', 'libm', 'libdl', 'libdl_android', 'libc++', 'libc++_static', 'libc++demangle')
+
+    def static_closure(self, name):
+        seen, order = set(), []
+
+        def walk(n, top):
+            n = n.split(':')[-1]
+            if n in seen or n in self.SYSTEM_LIBS:
+                return
+            seen.add(n)
+            if not top:
+                order.append(n)
+            if n in self.sysroot_libs or n not in self.mods or not self.mods[n][0].startswith('cc_'):
+                return
+            r = self.flat(n, 'static')
+            protos = [x for x in r.get('srcs', []) if x.endswith('.proto')]
+            if protos:
+                kind = (r.get('proto') or {}).get('type', 'lite')
+                walk('libprotobuf-cpp-full' if kind == 'full' else 'libprotobuf-cpp-lite', False)
+            for d in (r.get('whole_static_libs', []) + r.get('static_libs', []) +
+                      r.get('shared_libs', [])):
+                walk(d, False)
+        walk(name, True)
+        return order
+
     def binary(self, name):
         m = self.flat(name, 'static')
         var = 'bin_' + ident(name)
+        if name in self.force_static:
+            deps = self.static_closure(name)
+            static = [v for v in (self.static(x) for x in deps) if v]
+            link = [q('-l' + (d[3:] if d.startswith('lib') else d)) for d in deps if d in self.sysroot_libs]
+            link += ['ext_' + ident(d) for d in deps
+                     if d not in self.sysroot_libs and self.is_ext(d) and
+                     self.mods.get(d, ('',))[0] not in ('cc_aconfig_library', 'cc_library_headers')]
+            for d in deps:
+                if d not in self.sysroot_libs and self.is_ext(d):
+                    self.externals.add(d)
+            self.static_lib_body(var + '_objs', name + '_objs', m, [])
+            ldflags = [a for x in m.get('ldflags', []) for a in x.split()]
+            out = name
+            self.out.append('%s = executable(%s,\n  objects: %s_objs.extract_all_objects(recursive: true),\n'
+                            '  link_with: [%s],\n  link_args: [%s],\n  install: true)\n' % (
+                var, q(out), var, ', '.join(static),
+                ', '.join((["'-Wl,--gc-sections'"] if self.cfg.host else
+                           ["'-static'", "'-Wl,--gc-sections'"]) + [q(a) for a in ldflags] + link +
+                          ([] if self.cfg.host else ["'-lc++demangle'"]))))
+            return var
         static = [v for v in (self.static(x) for x in
                               m.get('whole_static_libs', []) + m.get('static_libs', [])) if v]
         self.static_lib_body(var + '_objs', name + '_objs', m, [])
@@ -480,6 +613,7 @@ class Gen:
         return var
 
     done_shared = set()
+    force_static = set()
 
     def obj(self, name):
         var = 'obj_' + ident(name)
@@ -505,6 +639,7 @@ def main():
     ap.add_argument('--bp', action='append', required=True)
     ap.add_argument('--shared', action='append', default=[])
     ap.add_argument('--binary', action='append', default=[])
+    ap.add_argument('--static-binary', action='append', default=[])
     ap.add_argument('--host', action='store_true')
     ap.add_argument('--global-includes',
                     help='comma-separated subset of Soong\'s global include dirs the port ships')
@@ -522,6 +657,7 @@ def main():
     g = Gen(a.top, a.bp, bpf.Config(a.arch, 'static', flags, host=a.host))
     if a.global_includes is not None:
         g.global_includes = [x for x in a.global_includes.split(',') if x]
+        g.explicit_global_includes = True
     g.sysroot_libs.update(a.sysroot_lib)
     for o in a.object:
         g.obj(o)
@@ -530,7 +666,8 @@ def main():
     g.externals_wanted.update(a.external)
     for s in a.shared:
         g.shared(s)
-    for b in a.binary:
+    g.force_static.update(a.static_binary)
+    for b in a.binary + a.static_binary:
         g.binary(b)
     print('# Generated by scripts/bp-to-meson.py from Android.bp (%s); do not edit.' % a.arch)
     print('# Provided by the hand-written meson.build: %s\n' % ', '.join(

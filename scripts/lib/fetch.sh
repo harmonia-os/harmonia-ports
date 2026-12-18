@@ -35,7 +35,7 @@ fetch_verify_unpack() {
     fi
   done
 
-  if [ -n "${sha512sums:-}" ]; then
+  if [ -n "$(printf %s "${sha512sums:-}" | tr -d "[:space:]")" ]; then
     echo ">>> $pkgname: checking sha512sums"
     (cd "$srcdir" && printf '%s\n' "$sha512sums" | sed '/^[[:space:]]*$/d' | sha512sum -c -)
   fi

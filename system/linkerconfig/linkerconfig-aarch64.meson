@@ -4,7 +4,7 @@
 gen_system_apex_proto_apex_manifest_proto = custom_target('system_apex_proto_apex_manifest_proto',
   input: 'system/apex/proto/apex_manifest.proto',
   output: ['apex_manifest.pb.cc', 'apex_manifest.pb.h'],
-  command: [protoc, '--cpp_out=lite:@OUTDIR@', '-I@CURRENT_SOURCE_DIR@/' + 'system/apex/proto', '@INPUT@'])
+  command: ['sh', '-c', '"$1" --cpp_out=lite:$4 -I"$2" "$3" && cp "$4/system/apex/proto/apex_manifest.pb.cc" "$4/system/apex/proto/apex_manifest.pb.h" "$4"', 'protoc', protoc, '@CURRENT_SOURCE_DIR@', '@INPUT@', '@OUTDIR@'])
 
 lib_lib_apex_manifest_proto_lite = static_library('lib_apex_manifest_proto_lite',
   [],
@@ -537,7 +537,7 @@ lib_libapexutil = static_library('libapexutil',
 gen_build_soong_linkerconfig_proto_linker_config_proto = custom_target('build_soong_linkerconfig_proto_linker_config_proto',
   input: 'build/soong/linkerconfig/proto/linker_config.proto',
   output: ['linker_config.pb.cc', 'linker_config.pb.h'],
-  command: [protoc, '--cpp_out=lite:@OUTDIR@', '-I@CURRENT_SOURCE_DIR@/' + 'build/soong/linkerconfig/proto', '@INPUT@'])
+  command: ['sh', '-c', '"$1" --cpp_out=lite:$4 -I"$2" "$3" && cp "$4/build/soong/linkerconfig/proto/linker_config.pb.cc" "$4/build/soong/linkerconfig/proto/linker_config.pb.h" "$4"', 'protoc', protoc, '@CURRENT_SOURCE_DIR@', '@INPUT@', '@OUTDIR@'])
 
 lib_lib_linker_config_proto_lite = static_library('lib_linker_config_proto_lite',
   [],
