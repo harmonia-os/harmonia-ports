@@ -1,0 +1,8 @@
+project('sysprop', 'c', 'cpp',
+  version: '17.0.0',
+  default_options: ['warning_level=0', 'b_asneeded=false'])
+
+add_project_link_arguments('-lpthread', '-ldl', '-lrt', '-lm', language: ['c', 'cpp'])
+
+protoc = find_program('protoc')
+add_project_arguments('-Wno-unused-command-line-argument', language: ['c', 'cpp'])

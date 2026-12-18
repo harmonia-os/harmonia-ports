@@ -1,0 +1,61 @@
+pkgname=sysprop
+pkgver=17.0.0
+_sysprop=deead2d06508faeca98c236feea7e59bb4c43c8c
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
+_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed
+_protobuf=db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab
+_abseil=474258796bcf112de75a1f89d022ba80b6d0b746
+_zlib=8731e6760935ad5289fd64c37d28155a0fa289e3
+_aosp=https://android.googlesource.com/platform
+_los=https://github.com/LineageOS
+source="
+	sysprop-$_sysprop.tar::git+$_aosp/system/tools/sysprop#commit=$_sysprop
+	core-$_core.tar::git+$_los/android_system_core#commit=$_core&path=include,libcutils,libprocessgroup,libsystem,libutils,property_service
+	libbase-$_libbase.tar::git+$_aosp/system/libbase#commit=$_libbase
+	logging-$_logging.tar::git+$_los/android_system_logging#commit=$_logging&path=liblog
+	fmtlib-$_fmtlib.tar::git+$_aosp/external/fmtlib#commit=$_fmtlib&path=include,src
+	protobuf-$_protobuf.tar::git+$_aosp/external/protobuf#commit=$_protobuf&path=src,third_party,upb,upb_generator
+	abseil-cpp-$_abseil.tar::git+$_aosp/external/abseil-cpp#commit=$_abseil&path=absl
+	zlib-$_zlib.tar::git+$_aosp/external/zlib#commit=$_zlib
+	prelude.meson
+	sysprop.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/system/tools "$_tree"/external
+	ln -sfn "$srcdir"/sysprop-$_sysprop "$_tree"/system/tools/sysprop
+	ln -sfn "$srcdir"/core-$_core "$_tree"/system/core
+	ln -sfn "$srcdir"/libbase-$_libbase "$_tree"/system/libbase
+	ln -sfn "$srcdir"/logging-$_logging "$_tree"/system/logging
+	ln -sfn "$srcdir"/fmtlib-$_fmtlib "$_tree"/external/fmtlib
+	ln -sfn "$srcdir"/protobuf-$_protobuf "$_tree"/external/protobuf
+	ln -sfn "$srcdir"/abseil-cpp-$_abseil "$_tree"/external/abseil-cpp
+	ln -sfn "$srcdir"/zlib-$_zlib "$_tree"/external/zlib
+	cat "$srcdir"/prelude.meson "$srcdir"/sysprop.meson > "$_tree"/meson.build
+}
+
+build() {
+	host-meson "$_tree" output
+	meson compile -C output sysprop_cpp
+}
+
+package() {
+	install -Dm755 output/sysprop_cpp "$HOST_DIR"/bin/sysprop_cpp
+}
+
+sha512sums="
+b3dc14f9331b2ae42abf8149e49bf47c77c594b0853b764fdc0dd266bac3bad5c563042edda4dfca7dee244f0731f47fa35d055c18d1ea33423e19157d9fea0c  sysprop-deead2d06508faeca98c236feea7e59bb4c43c8c.tar
+7444e025693ae21122f78efd436a6f5f5d765a65457fa368ba45ab5d8b016ebdbfe8b2aaf39baf574134d63fd59e1d537c53298e1098028bbadc4916bf5c986a  core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+8d2ca7027a494164bc58683f871d017307f10cbf949e590b825eb7dca8cf75dde10b381e9c65c6e3b63aee1eef6ed060cd8c1c9394e5635eddc182bf3c8dcc46  libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+f09e289a490fd8a10888dee0c66b1d66f909c6ca2e456fb25cf15d255221edc6594336158e3207156e0dc5117ad49c242014c38f3b391efd6db3adb2dc652b67  fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+6f7182fd4c8b8b33ebbdf5c2e0f85f14871b7926fa266c1fddc65f00e17612fd6eb50d4c4c54495cb520d846fcda4216a8fdcfadb6e7a0e40a58324ca216ef65  protobuf-db06feae31e2a10ffc7ddaccd9e285ff7c13c0ab.tar
+a3d74e6f7b4bb74e99bb30aa15426503e28ab6921d8f26bf294494db955da5741d943ba86637d726be844d9fe4c66a0e3293f6d80622799ead509dbe59e813d9  abseil-cpp-474258796bcf112de75a1f89d022ba80b6d0b746.tar
+c77c82c2c21f4211a774650ad8a70c3d83ecd5bfabd5c37a0b3e92d13706deef7f2e3cf9a9b33305b6911c8e7633ca6938e4c5d0551a2f530ad19ebc9ac8ae42  zlib-8731e6760935ad5289fd64c37d28155a0fa289e3.tar
+f251e2c77410e9ba52ea4de8e6be26ba2edd1f5ea37e3c0f40592f217a7f8bdf3c1b5d1da59c4db0eb64d3424d57c2b9b205b58a45144eefbbe00eedf57d249a  prelude.meson
+5c14a51e475a5fbbab4cb5f7fdba05c4d14edf36969801382c64be2d34679caf75cf63366a6236d95a540e6545fdd7a56ff09edeb73efae53ede9824db21e631  sysprop.meson
+"

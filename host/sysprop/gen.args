@@ -1,0 +1,15 @@
+--host
+--bp build/soong/Android.bp
+--bp system/tools/sysprop/Android.bp
+--bp system/core/property_service/libpropertyinfoserializer/Android.bp
+--bp system/libbase/Android.bp
+--bp system/logging/liblog/Android.bp
+--bp external/fmtlib/Android.bp
+--bp system/core/libcutils/Android.bp
+--bp system/core/property_service/libpropertyinfoparser/Android.bp
+--bp system/core/libprocessgroup/Android.bp
+--bp external/protobuf/Android.bp
+--bp external/abseil-cpp/Android.bp
+--bp external/zlib/Android.bp
+--static-binary sysprop_cpp
+--global-includes system/core/include
