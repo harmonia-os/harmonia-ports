@@ -67,6 +67,7 @@ if [ ! -f "$PRIVKEY" ] || [ ! -f "$PUBKEY" ]; then
 fi
 
 # Standard Alpine APKBUILD environment
+export CARCH="$ARCH"
 export CHOST="$TRIPLE"
 export CBUILD="$(uname -m)-pc-linux-gnu"
 export CTARGET="$TRIPLE"

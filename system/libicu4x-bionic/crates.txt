@@ -1,0 +1,31 @@
+# crate  dir  version  edition  kind  features  cfgs  deps  proc-macros
+# Taken from the crates' Android.bp (no_std variant for target crates).
+icu_casemap_data	icu_casemap_data	2.1.1	2021	lib	-	-	-	-
+serde_core	serde_core	1.0.228	2021	lib	alloc,result	-	-	-
+writeable	writeable	0.6.2	2021	lib	alloc,default	-	-	-
+unicode_ident	unicode-ident	1.0.24	2021	host	-	-	-	-
+proc_macro2	proc-macro2	1.0.106	2021	host	default,proc-macro,span-locations	proc_macro_span,proc_macro_span_file,proc_macro_span_location,span_locations,wrap_proc_macro	unicode_ident	-
+quote	quote	1.0.45	2021	host	default,proc-macro	-	proc_macro2	-
+syn	syn	2.0.117	2021	host	clone-impls,default,derive,extra-traits,fold,full,parsing,printing,proc-macro,visit,visit-mut	-	proc_macro2,quote,unicode_ident	-
+serde_derive	serde_derive	1.0.228	2021	proc-macro	default	-	proc_macro2,quote,syn	-
+serde	serde	1.0.228	2021	lib	alloc,derive,serde_derive	if_docsrs_then_no_serde_core	serde_core	serde_derive
+stable_deref_trait	stable_deref_trait	1.2.1	2015	lib	alloc	-	-	-
+synstructure	synstructure	0.13.2	2018	host	proc-macro	-	proc_macro2,quote,syn	-
+zerofrom_derive	zerofrom-derive	0.1.6	2021	proc-macro	-	-	proc_macro2,quote,syn,synstructure	-
+zerofrom	zerofrom	0.1.6	2021	lib	alloc,derive	-	-	zerofrom_derive
+yoke_derive	yoke-derive	0.8.1	2021	proc-macro	-	-	proc_macro2,quote,syn,synstructure	-
+yoke	yoke	0.8.1	2021	lib	alloc,derive,serde,zerofrom	-	stable_deref_trait,zerofrom	yoke_derive
+zerovec_derive	zerovec-derive	0.11.2	2021	proc-macro	-	-	proc_macro2,quote,syn	-
+zerovec	zerovec	0.11.4	2021	lib	alloc,derive,serde,yoke	-	serde,yoke,zerofrom	zerovec_derive
+potential_utf	potential_utf	0.1.4	2021	lib	alloc,serde,writeable,zerovec	-	serde_core,writeable,zerovec	-
+displaydoc	displaydoc	0.2.5	2021	proc-macro	-	-	proc_macro2,quote,syn	-
+icu_collections	icu_collections	2.1.1	2021	lib	alloc	-	potential_utf,yoke,zerofrom,zerovec	displaydoc
+litemap	litemap	0.8.1	2021	lib	alloc,serde,yoke	-	serde_core,yoke	-
+tinystr	tinystr	0.8.2	2021	lib	alloc,zerovec	-	zerovec	displaydoc
+icu_locale_core	icu_locale_core	2.1.1	2021	lib	alloc,zerovec	-	litemap,tinystr,writeable,zerovec	displaydoc
+icu_properties_data	icu_properties_data	2.1.2	2021	lib	-	-	-	-
+zerotrie	zerotrie	0.2.3	2021	lib	alloc,litemap,serde,yoke,zerofrom,zerovec	-	litemap,serde_core,yoke,zerofrom,zerovec	displaydoc
+icu_provider	icu_provider	2.1.1	2021	lib	alloc,baked	-	icu_locale_core,stable_deref_trait,writeable,yoke,zerofrom,zerotrie,zerovec	displaydoc
+unicode_bidi	unicode-bidi	0.3.18	2018	lib	hardcoded-data	-	-	-
+icu_properties	icu_properties	2.1.2	2021	lib	alloc,compiled_data,unicode_bidi	-	icu_collections,icu_locale_core,icu_properties_data,icu_provider,unicode_bidi,zerotrie,zerovec	-
+icu_casemap	icu_casemap	2.1.1	2021	lib	compiled_data	-	icu_casemap_data,icu_collections,icu_locale_core,icu_properties,icu_provider,potential_utf,writeable,zerovec	-

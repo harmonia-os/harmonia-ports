@@ -1,0 +1,53 @@
+# ICU4X wrapper that bionic's libc links for its Unicode character tables.
+pkgname=libicu4x-bionic
+pkgver=17.0.0
+pkgrel=0
+_crates=1f5e95cd6e996995023c9c0f7df0f15a8a43269e   # AOSP platform/external/rust/android-crates-io
+_bionic=ff3bb041547924ac1a7504e4b3bd3ea18169ca2f   # LineageOS android_bionic, lineage-24.0
+pkgdesc="ICU4X Unicode tables for bionic (static, build-time only)"
+url="https://android.googlesource.com/platform/bionic"
+arch="x86_64 aarch64"
+license="Unicode-3.0 AND MIT AND Apache-2.0"
+options="!check"
+source="
+	android-crates-io-$_crates.tar::git+https://android.googlesource.com/platform/external/rust/android-crates-io#commit=$_crates&path=crates/icu_casemap_data,crates/serde_core,crates/writeable,crates/unicode-ident,crates/proc-macro2,crates/quote,crates/syn,crates/serde_derive,crates/serde,crates/stable_deref_trait,crates/synstructure,crates/zerofrom-derive,crates/zerofrom,crates/yoke-derive,crates/yoke,crates/zerovec-derive,crates/zerovec,crates/potential_utf,crates/displaydoc,crates/icu_collections,crates/litemap,crates/tinystr,crates/icu_locale_core,crates/icu_properties_data,crates/zerotrie,crates/icu_provider,crates/unicode-bidi,crates/icu_properties,crates/icu_casemap
+	bionic-icu4x-$_bionic.tar::git+https://github.com/LineageOS/android_bionic#commit=$_bionic&path=libc/bionic/icu4x.rs
+	crates.txt
+	"
+builddir="$srcdir"
+
+build() {
+	local target="$CTARGET"
+	python3 -I "$startdir"/../../scripts/build-crates.py \
+		--plan "$srcdir"/crates.txt \
+		--src "$srcdir"/android-crates-io-$_crates/crates \
+		--out "$srcdir"/rust --target $target --host-linker cc
+	local flags="-C panic=abort -C relocation-model=pic -Z tls-model=global-dynamic \
+		-C opt-level=3 -C overflow-checks=on -C force-unwind-tables=yes \
+		-C symbol-mangling-version=v0 -C debuginfo=0 --cfg soong --edition 2021 \
+		--target $target -L dependency=$srcdir/rust/target -L dependency=$srcdir/rust/host"
+	local x
+	for x in icu_casemap icu_collections icu_properties; do
+		flags="$flags --extern $x=$srcdir/rust/target/lib$x.rlib"
+	done
+	RUSTC_BOOTSTRAP=1 rustc $flags --crate-type rlib --crate-name icu4x_bionic \
+		-C metadata=icu4x_bionic --out-dir "$srcdir"/rust/target \
+		"$srcdir"/bionic-icu4x-$_bionic/libc/bionic/icu4x.rs
+	# Like Soong's generated_rust_staticlib: std supplies the panic handler
+	# and the allocator (malloc) for the no_std crates.
+	echo 'extern crate icu4x_bionic;' > generated_rust_staticlib.rs
+	RUSTC_BOOTSTRAP=1 rustc $flags --crate-type staticlib \
+		--crate-name generated_rust_staticlib -C metadata=generated_rust_staticlib \
+		--extern icu4x_bionic="$srcdir"/rust/target/libicu4x_bionic.rlib \
+		-o libicu4x_bionic.a generated_rust_staticlib.rs
+}
+
+package() {
+	install -Dm644 libicu4x_bionic.a "$pkgdir"/usr/lib/bionic/libicu4x_bionic.a
+}
+
+sha512sums="
+73f7b4c33815ac7e67f47f3bc8aaade6f176ba263836e8370a0021fe781b3b338bee289888ea3e186091dc3b09767e245a3dd0eeb895f77d6362ca2956e87c72  android-crates-io-1f5e95cd6e996995023c9c0f7df0f15a8a43269e.tar
+c5e3c5b5fc27e620c6163bf9f6dd407f84b50bd5c601fc927e559c91c340e683286c51abe6fba7b1a5427f5cdb90792daf3e2e023a55dee97940cd0e9a591ccb  bionic-icu4x-ff3bb041547924ac1a7504e4b3bd3ea18169ca2f.tar
+015ce7dbbbbbac24d42ef5a06191180bd911856da079d4736f717289e1579601f612f1021cac331d57ede446745b6892dffca1c51eb0c702e9f6d327ef548a42  crates.txt
+"

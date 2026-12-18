@@ -1,0 +1,33 @@
+# Rust compiler for the build host (same version as AOSP's prebuilts/rust-toolchain).
+pkgname=rust
+pkgver=1.93.1
+_dist=https://static.rust-lang.org/dist
+source="
+	rustc-$pkgver-x86_64-unknown-linux-gnu.tar.xz::$_dist/rustc-$pkgver-x86_64-unknown-linux-gnu.tar.xz
+	rust-std-$pkgver-x86_64-unknown-linux-gnu.tar.xz::$_dist/rust-std-$pkgver-x86_64-unknown-linux-gnu.tar.xz
+	rust-std-$pkgver-x86_64-linux-android.tar.xz::$_dist/rust-std-$pkgver-x86_64-linux-android.tar.xz
+	rust-std-$pkgver-aarch64-linux-android.tar.xz::$_dist/rust-std-$pkgver-aarch64-linux-android.tar.xz
+	"
+builddir="$srcdir"
+
+build() {
+	:
+}
+
+package() {
+	for d in rustc-$pkgver-x86_64-unknown-linux-gnu \
+		rust-std-$pkgver-x86_64-unknown-linux-gnu \
+		rust-std-$pkgver-x86_64-linux-android \
+		rust-std-$pkgver-aarch64-linux-android; do
+		"$srcdir"/$d/install.sh --prefix="$HOST_DIR/rust" --disable-ldconfig \
+			--without=rust-docs >/dev/null
+	done
+	ln -sf ../rust/bin/rustc "$HOST_DIR"/bin/rustc
+}
+
+sha512sums="
+085d0c5ed67e9604ceb3053178a7ebca54ed024a583244869153758757a7ec876af7d1a62b73cbc071aff545b0aa2b0877e6affcc721cac30ba3b3261712ae15  rustc-1.93.1-x86_64-unknown-linux-gnu.tar.xz
+f5573c000aace82c00008f022541898ed423870c265b0622a096fa673c3a780c409ae00880633b57158a853e7122ec58b09f902594c01067300aab0c9f55e9b9  rust-std-1.93.1-aarch64-linux-android.tar.xz
+f9732afaae8003a5f0580161632c8f88572d8314e93b7d4c2d6a69e8dde14755d97ca71deaa56313fc3e614557767e84f3dfaf852299e51b59fa4d3a5e1b6cdb  rust-std-1.93.1-x86_64-linux-android.tar.xz
+82b2dff0f6f333cb9cf974768a3a90e25b3787ed44732fe807de19b00fe9e8212bacde4f8eec984c9f8797e7da0ec4a834ea0c8129c3ddc440fee7665bcea19d  rust-std-1.93.1-x86_64-unknown-linux-gnu.tar.xz
+"
