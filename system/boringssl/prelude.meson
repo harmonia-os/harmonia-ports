@@ -1,0 +1,10 @@
+project('boringssl', 'c', 'cpp',
+  version: '17.0.0',
+  default_options: ['warning_level=0', 'b_staticpic=true'])
+cc = meson.get_compiler('c')
+arch = host_machine.cpu_family()
+ld_r = find_program(arch + '-linux-android-ld')
+bssl_inject_hash = [find_program('python3'), '-I', '-B', get_option('bssl_inject_hash')]
+clangdir = run_command(cc.cmd_array() + ['-print-resource-dir'], check: true).stdout().strip() / '..' / '..' / '..'
+libcxx_isystem = ['-isystem', clangdir / 'android_libc++' / 'platform' / arch / 'include' / 'c++' / 'v1',
+  '-isystem', clangdir / 'include' / 'c++' / 'v1']

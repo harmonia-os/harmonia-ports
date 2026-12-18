@@ -5,11 +5,12 @@ pkgdesc="Alpine Package Keeper - package manager for Harmonia OS"
 url="https://gitlab.alpinelinux.org/alpine/apk-tools"
 arch="x86_64 aarch64"
 license="GPL-2.0-only"
-depends="zlib openssl"
+depends="zlib boringssl"
 options="!check"
 source="https://gitlab.alpinelinux.org/alpine/apk-tools/-/archive/v$pkgver/apk-tools-v$pkgver.tar.gz
 	bionic-no-strdupa.patch
 	bionic-fgetpwent.patch
+	bionic-boringssl.patch
 	"
 builddir="$srcdir/apk-tools-v$pkgver"
 
@@ -54,4 +55,5 @@ sha512sums="
 b142470cd58a8002b2c528e45a373deecf61f96f04682991ae778dfbb584d6685fd4c23da577f36caaac51abbd2052b80c3618b62accf198b390096986108813  apk-tools-v2.14.14.tar.gz
 c75ed0a53872073287d6625c99e79931f4ccfdd2de14eb6fb84f3c487e4af1f268e08a77d4b589a9807c1a7fc6e7f9a9418f46f38d3b021e4f10f263ed684cc6  bionic-no-strdupa.patch
 ade3923709dd0ae574bd137f682a77c7e5884c6c753526d86e924666559e7710a1829888ef78fd563c50e214ba786802e6b4b3f9fafcba0b34aa24f8f3d2c2d3  bionic-fgetpwent.patch
+7907594a8600b6bf7a7f2105d37ae53df1a4fe35b366c4a43ce58e35c8096ebecb7868fd6a9d04e773852665ed49923611329b33ab38216be923b3596af90dcf  bionic-boringssl.patch
 "

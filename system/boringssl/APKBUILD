@@ -1,0 +1,59 @@
+pkgname=boringssl
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="BoringSSL libcrypto and libssl (FIPS module)"
+url="https://android.googlesource.com/platform/external/boringssl"
+arch="x86_64 aarch64"
+license="Apache-2.0 AND ISC AND OpenSSL"
+provides="openssl libcrypto libssl"
+options="!check"
+
+_boringssl=0cd1f6a94b670e6b61af95a06e71e690ae8e3262
+source="
+	boringssl-$_boringssl.tar::git+https://android.googlesource.com/platform/external/boringssl#commit=$_boringssl&path=src,Android.bp,sources.bp
+	prelude.meson
+	meson_options.txt
+	boringssl-x86_64.meson
+	boringssl-aarch64.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/external
+	ln -sfn "$srcdir"/boringssl-$_boringssl "$_tree"/external/boringssl
+	cat "$srcdir"/prelude.meson "$srcdir"/boringssl-$CARCH.meson > "$_tree"/meson.build
+	cp "$srcdir"/meson_options.txt "$_tree"/
+}
+
+build() {
+	android-meson -Dbssl_inject_hash="$SCRIPTS_DIR"/py/bssl-inject-hash.py "$_tree" output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+	mkdir -p "$pkgdir"/usr/include
+	cp -a "$srcdir"/boringssl-$_boringssl/src/include/openssl "$pkgdir"/usr/include/
+	mkdir -p "$pkgdir"/usr/lib/pkgconfig
+	local pc
+	for pc in libcrypto:crypto libssl:ssl; do
+		cat > "$pkgdir"/usr/lib/pkgconfig/${pc%%:*}.pc <<-PC
+		prefix=/usr
+		libdir=\${prefix}/lib
+		includedir=\${prefix}/include
+
+		Name: ${pc%%:*}
+		Description: BoringSSL ${pc%%:*}
+		Version: 3.0.0
+		Libs: -L\${libdir} -l${pc#*:}
+		Cflags: -I\${includedir}
+		PC
+	done
+	cat > "$pkgdir"/usr/lib/pkgconfig/openssl.pc <<-PC
+	Name: OpenSSL
+	Description: BoringSSL
+	Version: 3.0.0
+	Requires: libssl libcrypto
+	PC
+}

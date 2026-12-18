@@ -1,0 +1,9 @@
+--bp build/soong/Android.bp
+--bp external/boringssl/Android.bp
+--bp external/boringssl/sources.bp
+--flag platform_sdk_version=36
+--sysroot-lib libc
+--sysroot-lib libm
+--sysroot-lib libdl
+--shared libcrypto
+--shared libssl

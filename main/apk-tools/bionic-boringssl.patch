@@ -1,0 +1,58 @@
+--- a/src/apk_blob.h
++++ b/src/apk_blob.h
+@@ -53,7 +53,7 @@
+ 	case APK_CHECKSUM_SHA1:
+ 		return EVP_sha1();
+ 	}
+-	return EVP_md_null();
++	return NULL;
+ }
+ 
+ static inline const EVP_MD *apk_checksum_default(void)
+--- a/src/io.c
++++ b/src/io.c
+@@ -796,8 +796,6 @@
+ 			mdctx = EVP_MD_CTX_new();
+ 			if (mdctx) {
+ 				EVP_DigestInit_ex(mdctx, apk_checksum_evp(checksum), NULL);
+-				if (is->flags & APK_ISTREAM_SINGLE_READ)
+-					EVP_MD_CTX_set_flags(mdctx, EVP_MD_CTX_FLAG_ONESHOT);
+ 				while (!APK_BLOB_IS_NULL(blob = apk_istream_get_all(is)))
+ 					EVP_DigestUpdate(mdctx, (void*) blob.ptr, blob.len);
+ 				fi->csum.type = EVP_MD_CTX_size(mdctx);
+--- a/src/apk.c
++++ b/src/apk.c
+@@ -421,25 +421,6 @@
+ 	return 0;
+ }
+ 
+-static void fini_openssl(void)
+-{
+-	EVP_cleanup();
+-#ifndef OPENSSL_NO_ENGINE
+-	ENGINE_cleanup();
+-#endif
+-	CRYPTO_cleanup_all_ex_data();
+-}
+-
+-static void init_openssl(void)
+-{
+-	atexit(fini_openssl);
+-	OpenSSL_add_all_algorithms();
+-#ifndef OPENSSL_NO_ENGINE
+-	ENGINE_load_builtin_engines();
+-	ENGINE_register_all_complete();
+-#endif
+-}
+-
+ static void on_sigwinch(int s)
+ {
+ 	apk_reset_screen_width();
+@@ -531,7 +512,6 @@
+ 		if (applet->update_cache) dbopts.cache_max_age = 0;
+ 	}
+ 
+-	init_openssl();
+ 	setup_automatic_flags();
+ 	fetchTimeout = 60;
+ 	fetchRedirectMethod = fetch_redirect;
