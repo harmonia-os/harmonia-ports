@@ -28,6 +28,24 @@ VENDOR_DIR="$PORTS_DIR/vendor/${DEV_DIR#"$PORTS_DIR"/device/}"
 	echo "no device tree for $DEVICE: run scripts/fetch-device.sh <vendor>/$DEVICE" >&2
 	exit 1
 }
+
+# The board config: the misc_info.txt of each tree in harmonia.dependencies
+# (a common tree's, like BoardConfigCommon.mk), then the device's own; a later
+# key wins, as releasetools reads them.
+board_trees() {
+	local dir="$1" dep
+	if [ -f "$dir/harmonia.dependencies" ]; then
+		for dep in $(python3 -I -c 'import json,sys
+for d in json.load(open(sys.argv[1])): print(d["target_path"])' "$dir/harmonia.dependencies"); do
+			case "$dep" in device/*) board_trees "$PORTS_DIR/$dep" ;; esac
+		done
+	fi
+	echo "$dir"
+}
+MISC_INFO="$(for t in $(board_trees "$DEV_DIR"); do
+	[ ! -f "$t/misc_info.txt" ] || cat "$t/misc_info.txt"
+done)"
+misc() { echo "$MISC_INFO" | sed -n "s/^$1=//p" | tail -1; }
 export PATH="$HOST_BIN:$PATH"
 
 rm -rf "$WORK" "$OUT"
@@ -40,16 +58,28 @@ echo ">>> installing device-$DEVICE"
 	add "device-$DEVICE"
 rm -rf "$ROOT/var/cache/apk"
 
-# Split the rootfs into target-files ROOT/ and SYSTEM/, keeping ownership in
-# fs_config files as Android's fs_config tool would write them.
+# Split the rootfs into target-files ROOT/, SYSTEM/ and the other partitions
+# the board builds, keeping ownership in fs_config files as Android's
+# fs_config tool would write them.
+PARTS="system"
+for p in system_ext product; do
+	[ "$(misc building_${p}_image)" != true ] || { PARTS="$PARTS $p"; mkdir -p "$ROOT/$p"; }
+done
 bash -euo pipefail -c '
-cd "$1"
-find . ! -path "./system" ! -path "./system/*" -printf "%P %U %G %#m\n" | sort > "$2/META/root_filesystem_config.txt"
-find system -printf "%p %U %G %#m\n" | sort > "$2/META/filesystem_config.txt"
-mkdir -p "$2/ROOT" "$2/SYSTEM"
-cp -a system/. "$2/SYSTEM/"
-tar -C . --exclude=./system -cf - . | tar -C "$2/ROOT" -xf -
-' _ "$ROOT" "$TF"
+root="$1" tf="$2"; shift 2
+cd "$root"
+skip=(); for p; do skip+=(! -path "./$p" ! -path "./$p/*"); done
+find . "${skip[@]}" -printf "%P %U %G %#m\n" | sort > "$tf/META/root_filesystem_config.txt"
+for p; do
+	conf="$tf/META/${p}_filesystem_config.txt"
+	[ "$p" != system ] || conf="$tf/META/filesystem_config.txt"
+	find "$p" -printf "%p %U %G %#m\n" | sort > "$conf"
+	mkdir -p "$tf/${p^^}"
+	cp -a "$p/." "$tf/${p^^}/"
+done
+mkdir -p "$tf/ROOT"
+tar -C . "${@/#/--exclude=./}" -cf - . | tar -C "$tf/ROOT" -xf -
+' _ "$ROOT" "$TF" $PARTS
 
 # The first-stage ramdisk: init, the device fstab and its first-stage modules.
 r="$WORK/RAMDISK"
@@ -67,7 +97,7 @@ cp -a "$WORK/RAMDISK" "$TF/BOOT/RAMDISK"
 mkbootfs "$WORK/RAMDISK" | gzip -9n > "$OUT/ramdisk.img"
 
 # misc_info: the device's board config plus host tool locations.
-sed "s|=external/avb/|=$IMGTOOLS/avb/|" "$DEV_DIR/misc_info.txt" > "$TF/META/misc_info.txt"
+echo "$MISC_INFO" | sed "s|=external/avb/|=$IMGTOOLS/avb/|" > "$TF/META/misc_info.txt"
 cat >> "$TF/META/misc_info.txt" <<EOF
 mke2fs_config=$IMGTOOLS/ext4_utils/mke2fs.conf
 EOF

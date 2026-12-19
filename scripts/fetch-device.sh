@@ -17,3 +17,14 @@ if [ -d "$DEST/.git" ]; then
 else
 	git clone -b "$BRANCH" "$ORG/device_${DEV//\//_}.git" "$DEST"
 fi
+
+# Trees it depends on, as listed in its harmonia.dependencies.
+[ -f "$DEST/harmonia.dependencies" ] || exit 0
+python3 -I -c 'import json,sys
+for d in json.load(open(sys.argv[1])): print(d["target_path"], d.get("branch", ""))' \
+	"$DEST/harmonia.dependencies" | while read -r path branch; do
+	case "$path" in
+	device/*) "$0" "${path#device/}" ${branch:-$BRANCH} ;;
+	*) echo "skipping $path: not a device tree" >&2 ;;
+	esac
+done
