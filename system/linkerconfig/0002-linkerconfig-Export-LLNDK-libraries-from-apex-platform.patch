@@ -25,3 +25,16 @@
  
    return ns;
  }
+--- a/contents/section/apexdefault.cc
++++ b/contents/section/apexdefault.cc
+@@ -83,9 +83,7 @@ Section BuildApexDefaultSection(const Context& ctx,
+   if (apex_info.InVendor()) {
+     namespaces.emplace_back(BuildRsNamespace(ctx));
+     auto vendor = BuildVendorNamespace(ctx, "vendor");
+-    if (!vendor.GetProvides().empty()) {
+-      namespaces.emplace_back(std::move(vendor));
+-    }
++    namespaces.emplace_back(std::move(vendor));
+     if (android::linkerconfig::modules::IsVendorVndkVersionDefined()) {
+       namespaces.emplace_back(
+           BuildVndkNamespace(ctx, VndkUserPartition::Vendor));

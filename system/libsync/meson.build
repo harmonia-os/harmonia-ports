@@ -10,6 +10,7 @@ libsync = shared_library('sync',
 
 install_subdir('include/sync', install_dir: get_option('includedir'))
 install_headers('include/ndk/sync.h', subdir: 'android')
+install_headers('include/ndk/sync.h', subdir: 'ndk')
 
 pkg = import('pkgconfig')
 pkg.generate(libsync, name: 'libsync', description: 'Android sync fence library')

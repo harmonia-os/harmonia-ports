@@ -71,3 +71,10 @@ allow harmonia_smoketest harmonia_smoketest_exec:file { entrypoint execute execu
 # Harmonia ships vndservicemanager under /usr/bin/ instead of /vendor/bin/.
 type harmonia_vndservicemanager_exec, exec_type, file_type, system_file_type;
 domain_auto_trans(init, harmonia_vndservicemanager_exec, vndservicemanager)
+
+# hwc-drm-bridged runs in surfaceflinger domain and exposes /run/hwc-drm-bridge.sock.
+allow surfaceflinger tmpfs:dir { create rw_dir_perms };
+allow surfaceflinger tmpfs:sock_file create_file_perms;
+allow surfaceflinger kmsg_device:chr_file rw_file_perms;
+allow harmonia_smoketest tmpfs:sock_file rw_file_perms;
+allow harmonia_smoketest surfaceflinger:unix_stream_socket connectto;

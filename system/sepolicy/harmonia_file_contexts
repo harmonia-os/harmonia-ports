@@ -18,4 +18,6 @@
 /system/bin/secilc               u:object_r:system_file:s0
 /system/bin/vintf-check          u:object_r:system_file:s0
 /system/bin/hw/android\.hidl\.allocator@1\.0-service u:object_r:hal_allocator_default_exec:s0
+/system/bin/hwc-drm-bridged      u:object_r:surfaceflinger_exec:s0
+/system/bin/hwc-drm-ctl          u:object_r:system_file:s0
 /system/bin/cf-smoketest         u:object_r:harmonia_smoketest_exec:s0

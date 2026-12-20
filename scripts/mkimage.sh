@@ -105,6 +105,9 @@ echo "$MISC_INFO" | sed "s|=external/avb/|=$IMGTOOLS/avb/|" > "$TF/META/misc_inf
 cat >> "$TF/META/misc_info.txt" <<EOF
 mke2fs_config=$IMGTOOLS/ext4_utils/mke2fs.conf
 EOF
+if ! grep -q '^system_reserved_size=' "$TF/META/misc_info.txt"; then
+	echo "system_reserved_size=33554432" >> "$TF/META/misc_info.txt"
+fi
 
 if [ -f "$ROOT/system/etc/selinux/plat_file_contexts" ]; then
 	echo ">>> compiling file_contexts.bin"

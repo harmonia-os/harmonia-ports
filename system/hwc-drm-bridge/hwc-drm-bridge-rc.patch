@@ -1,0 +1,8 @@
+--- a/hwc-drm-bridge.rc
++++ b/hwc-drm-bridge.rc
+@@ -1,4 +1,4 @@
+-service hwc_drm_bridge /system/bin/hwc-drm-bridged
++service hwc_drm_bridge /system/bin/hwc-drm-bridged --wait-hwc-ms 5000
+     class main
+     user root
+     group root system graphics
