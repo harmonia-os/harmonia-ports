@@ -118,6 +118,14 @@ mkbootfs "$WORK/RAMDISK" | gzip -9n > "$OUT/ramdisk.img"
 
 # misc_info: the device's board config plus host tool locations.
 echo "$MISC_INFO" | sed "s|=external/avb/|=$IMGTOOLS/avb/|" > "$TF/META/misc_info.txt"
+# Prefer real Harmonia AVB release keys over AOSP test keys when generated.
+if [ -f "$KEYS_DIR/release/avb_rsa4096.pem" ]; then
+	echo ">>> using Harmonia AVB release keys ($KEYS_DIR/release)"
+	sed -i \
+		-e "s|^avb_vbmeta_key_path=.*|avb_vbmeta_key_path=$KEYS_DIR/release/avb_rsa4096.pem|" \
+		-e "s|^avb_vbmeta_system_key_path=.*|avb_vbmeta_system_key_path=$KEYS_DIR/release/avb_system_rsa4096.pem|" \
+		"$TF/META/misc_info.txt"
+fi
 cat >> "$TF/META/misc_info.txt" <<EOF
 mke2fs_config=$IMGTOOLS/ext4_utils/mke2fs.conf
 EOF
