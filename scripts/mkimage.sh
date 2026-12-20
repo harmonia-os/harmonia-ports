@@ -71,9 +71,13 @@ cd "$root"
 skip=(); for p; do skip+=(! -path "./$p" ! -path "./$p/*"); done
 find . "${skip[@]}" -printf "%P %U %G %#m\n" | sort > "$tf/META/root_filesystem_config.txt"
 for p; do
-	conf="$tf/META/${p}_filesystem_config.txt"
-	[ "$p" != system ] || conf="$tf/META/filesystem_config.txt"
-	find "$p" -printf "%p %U %G %#m\n" | sort > "$conf"
+	# As fs_config -R "<p>/" writes them: system keeps its prefix, the
+	# other partitions are relative to their root.
+	if [ "$p" = system ]; then
+		find system -printf "%p %U %G %#m\n" | sort > "$tf/META/filesystem_config.txt"
+	else
+		find "$p" -printf "%P %U %G %#m\n" | sort > "$tf/META/${p}_filesystem_config.txt"
+	fi
 	mkdir -p "$tf/${p^^}"
 	cp -a "$p/." "$tf/${p^^}/"
 done
