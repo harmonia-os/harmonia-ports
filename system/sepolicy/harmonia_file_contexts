@@ -5,6 +5,7 @@
 /usr/bin/servicemanager          u:object_r:servicemanager_exec:s0
 /usr/bin/hwservicemanager        u:object_r:hwservicemanager_exec:s0
 /usr/bin/vndservicemanager       u:object_r:harmonia_vndservicemanager_exec:s0
+/etc(/.*)?                       u:object_r:system_file:s0
 /etc/cgroups\.json               u:object_r:system_file:s0
 /etc/task_profiles\.json         u:object_r:system_file:s0
 /etc/apk(/.*)?                   u:object_r:system_file:s0
@@ -26,4 +27,6 @@
 /system/bin/harmonia-hal-ctl     u:object_r:system_file:s0
 /system/bin/harmonia-netd        u:object_r:harmonia_netd_exec:s0
 /system/bin/harmonia-net-ctl     u:object_r:system_file:s0
+/usr/bin/seatd                   u:object_r:harmonia_seatd_exec:s0
+/system/bin/harmonia-sway-launch u:object_r:harmonia_sway_exec:s0
 /system/bin/cf-smoketest         u:object_r:harmonia_smoketest_exec:s0

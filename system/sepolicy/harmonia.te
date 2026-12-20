@@ -120,3 +120,46 @@ allow harmonia_netd sysfs_net:dir r_dir_perms;
 allow harmonia_netd sysfs_net:file r_file_perms;
 allow harmonia_netd sysfs:dir r_dir_perms;
 allow harmonia_smoketest harmonia_netd:unix_stream_socket connectto;
+
+# seatd: seat management daemon for Wayland compositors (/run/seatd.sock).
+type harmonia_seatd, domain, coredomain;
+type harmonia_seatd_exec, exec_type, file_type, system_file_type;
+init_daemon_domain(harmonia_seatd)
+allow harmonia_seatd self:capability { chown dac_override dac_read_search fowner sys_admin sys_tty_config };
+allow harmonia_seatd tmpfs:dir { create rw_dir_perms };
+allow harmonia_seatd tmpfs:sock_file create_file_perms;
+allow harmonia_seatd gpu_device:dir r_dir_perms;
+allow harmonia_seatd gpu_device:chr_file rw_file_perms;
+allow harmonia_seatd graphics_device:dir r_dir_perms;
+allow harmonia_seatd graphics_device:chr_file rw_file_perms;
+allow harmonia_seatd input_device:dir r_dir_perms;
+allow harmonia_seatd input_device:chr_file rw_file_perms;
+allow harmonia_seatd tty_device:chr_file rw_file_perms;
+allow harmonia_seatd kmsg_device:chr_file rw_file_perms;
+
+# sway: Wayland compositor + clients (swaybg, foot) launched on Cuttlefish/Harmonia.
+type harmonia_sway, domain, coredomain;
+type harmonia_sway_exec, exec_type, file_type, system_file_type;
+init_daemon_domain(harmonia_sway)
+allow harmonia_sway self:capability { dac_override dac_read_search };
+allow harmonia_sway self:netlink_kobject_uevent_socket create_socket_perms_no_ioctl;
+allow harmonia_sway tmpfs:dir { create rw_dir_perms };
+allow harmonia_sway tmpfs:file create_file_perms;
+allow harmonia_sway tmpfs:sock_file create_file_perms;
+allow harmonia_sway harmonia_seatd:unix_stream_socket connectto;
+allow harmonia_sway harmonia_seatd:fd use;
+allow harmonia_sway gpu_device:dir r_dir_perms;
+allow harmonia_sway gpu_device:chr_file { rw_file_perms map };
+allow harmonia_sway graphics_device:dir r_dir_perms;
+allow harmonia_sway graphics_device:chr_file { rw_file_perms map };
+allow harmonia_sway input_device:dir r_dir_perms;
+allow harmonia_sway input_device:chr_file rw_file_perms;
+allow harmonia_sway system_file:file rx_file_perms;
+allow harmonia_sway sysfs:dir r_dir_perms;
+allow harmonia_sway sysfs:file r_file_perms;
+allow harmonia_sway sysfs:lnk_file r_file_perms;
+allow harmonia_sway proc:file r_file_perms;
+allow harmonia_sway rootfs:dir r_dir_perms;
+allow harmonia_sway kmsg_device:chr_file rw_file_perms;
+allow harmonia_smoketest harmonia_sway:unix_stream_socket connectto;
+allow harmonia_smoketest tmpfs:file r_file_perms;
