@@ -15,6 +15,11 @@ source="
 	build.prop
 	llndk.libraries.txt
 	sanitizer.libraries.txt
+	os-release
+	passwd
+	group
+	profile
+	bash.bashrc
 	"
 builddir="$srcdir"
 
@@ -27,6 +32,12 @@ package() {
 	install -Dm644 "$c"/rootdir/ueventd.rc "$pkgdir"/system/etc/ueventd.rc
 	install -Dm644 "$c"/libprocessgroup/profiles/cgroups.json "$pkgdir"/etc/cgroups.json
 	install -Dm644 "$c"/libprocessgroup/profiles/task_profiles.json "$pkgdir"/etc/task_profiles.json
+	install -Dm644 os-release "$pkgdir"/etc/os-release
+	install -Dm644 passwd "$pkgdir"/etc/passwd
+	install -Dm644 group "$pkgdir"/etc/group
+	install -Dm644 profile "$pkgdir"/etc/profile
+	install -Dm644 bash.bashrc "$pkgdir"/etc/bash.bashrc
+	printf 'harmonia\n' > "$pkgdir"/etc/hostname
 
 	cd "$pkgdir"
 	mkdir -p apex linkerconfig data metadata mnt run tmp proc sys dev odm product vendor/etc/init \
@@ -45,4 +56,9 @@ sha512sums="
 5236d6b07370a9158ba52f0809aee9ee5bec86931b3b1b239abff11e086ee70d3f49ae8d9693a29b2369cad3e48cf04f8f5eb30cbc7ff224495b3252699a21b1  build.prop
 a6238ce46b2fd0e2faba561db40970fcf6e67bfeed8cffdfecc0fae6db188cfe3f5c5f7843a1e268f77a75badc4836be4a5ef055ae84489153086667462e63d6  llndk.libraries.txt
 e51207dffa102df68092c58a2a3cdb0843790e5412454074528fe19c4e471e9f763444ae534c3754bc9a4e39585ecd2cc1a4e41cab50acc48e35e95d91908d11  sanitizer.libraries.txt
+a7f6825f9d0ac2a59367c5c9a9ec982941ab5f6b136e5c35ff20c9e0fbf7d79a995e00f65be8b62f3dc4cc77d996147904ff13797c1130d01a43f2228fc9c920  os-release
+02c5060ab02a207e5e7167809d3cace00ec2fc448567364e35bbd40f512d5f04deecd5d6ec52791bfcc95581ed88fac4a03ea7e78c8aacc3855721d66d0ca6da  passwd
+de4f08fec8391008491cd1342d9042b44924bd283c874543abff8c1f5b7137cc191137d4a5b63473774ff823d8fe2e90a851135ff96b1b618158817d9ca46db7  group
+3bf634d69d200df9f86147770c8131b42e5b3a2a2cd4c435b092e30e516d621750dcf5eb910bdeb3820b8d68e8d357c84bb86a11830783fe9e2ebe798a88ba35  profile
+06ad594f22387753bc657834d24a7c05e158de0d490cd4efa7b14f1192de5907bf194b85b530ba319455ed64708b1b23e373d9ad5f377a973c909ed7683d9b94  bash.bashrc
 "

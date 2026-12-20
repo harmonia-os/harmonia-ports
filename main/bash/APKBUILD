@@ -46,6 +46,7 @@ build() {
 
 package() {
 	make DESTDIR="$pkgdir" install
+	ln -s bash "$pkgdir"/usr/bin/sh
 	rm -rf "$pkgdir"/usr/share/info "$pkgdir"/usr/share/doc "$pkgdir"/usr/share/man
 }
 

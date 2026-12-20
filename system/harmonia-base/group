@@ -1,0 +1,7 @@
+root:x:0:
+system:x:1000:
+graphics:x:1003:root
+input:x:1004:root
+audio:x:1005:root
+shell:x:2000:
+nobody:x:65534:

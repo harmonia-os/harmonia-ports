@@ -1,0 +1,8 @@
+export PATH="/usr/local/sbin:/usr/local/bin:/usr/bin:/system/bin"
+export HOME="${HOME:-/root}"
+export TERM="${TERM:-xterm-256color}"
+export LANG="C.UTF-8"
+
+if [ -n "$BASH_VERSION" ] && [ -f /etc/bash.bashrc ]; then
+	. /etc/bash.bashrc
+fi

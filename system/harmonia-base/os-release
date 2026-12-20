@@ -1,0 +1,5 @@
+NAME="Harmonia OS"
+PRETTY_NAME="Harmonia OS"
+ID=harmonia
+VERSION_ID="0.1"
+HOME_URL="https://github.com/harmonia-os"
