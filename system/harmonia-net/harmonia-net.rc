@@ -1,4 +1,0 @@
-service harmonia_net /system/bin/harmonia-netd
-    class main
-    user root
-    group root system wifi bluetooth inet

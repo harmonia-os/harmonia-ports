@@ -1,4 +1,0 @@
-service harmonia_hal /system/bin/harmonia-hald
-    class main
-    user root
-    group root system input

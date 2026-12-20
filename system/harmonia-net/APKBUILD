@@ -2,20 +2,18 @@
 pkgname=harmonia-net
 pkgver=0.1.0
 pkgrel=0
+_commit=33dba0c721be5473798f1e930b0d8727c2a798b2
 pkgdesc="Harmonia Wifi/Bluetooth/Radio HAL client daemon and CLI"
-url="https://github.com/harmonia-os/harmonia-ports"
+url="https://github.com/harmonia-os/harmonia-net"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="libbase libcutils liblog libbinder_ndk"
 makedepends="$depends"
 options="!check"
 source="
-	meson.build
-	harmonia_netd.cpp
-	harmonia_net_ctl.cpp
-	harmonia-net.rc
+	harmonia-net-$_commit.tar::git+https://github.com/harmonia-os/harmonia-net#commit=$_commit
 	"
-builddir="$srcdir"
+builddir="$srcdir/harmonia-net-$_commit"
 
 build() {
 	android-meson . output
@@ -28,8 +26,5 @@ package() {
 }
 
 sha512sums="
-45b61cb0185d33d4533282bc0c77549fae10ade90482f3801b3224d9ac7139620e8a548720775e7fcabdcaddd7b3fa3088d948f73dc669bb9e57647d7498aa39  meson.build
-dba1e9313508477e0bb25d7683f55d4448ad41f9b18d34ef92be6fad7c62a97072db9bda33d1b0053782b21079394a8e788840976f3860d72b7c189fe03ad7f2  harmonia_netd.cpp
-0b4b615de08bb41f5c42ec34ecd80d21b8f1dd6af1d5f8445e9c19f26c875c7cfdc81fbee7b03e8799b39c8e50b0a975d490ca54e027eae636547a39421cf530  harmonia_net_ctl.cpp
-e7d8f18ff549f26f9fa450e8866ecacf169e567523434a42debeed3319affcc48d4f653e978d5c78b81ab7dfcb37297aa5c4de25a67093e3df9ed5bbadfc7bf7  harmonia-net.rc
+f73f7c5209f5c1cb0ea044cf203034e28182e82fbdf6e6583a575b3478518c4b0becf6c2a79143502471a7c6d8c53c74ef74dd8839302b975e301cc53265a6a5  harmonia-net-33dba0c721be5473798f1e930b0d8727c2a798b2.tar
 "

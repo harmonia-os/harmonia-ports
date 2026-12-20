@@ -1,4 +1,0 @@
-service harmonia_audio /system/bin/harmonia-audiod
-    class main
-    user root
-    group root audio system

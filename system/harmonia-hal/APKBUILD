@@ -2,20 +2,18 @@
 pkgname=harmonia-hal
 pkgver=0.1.0
 pkgrel=0
+_commit=4f6e6f41272a4ed5f4b4ab652c242c004c4b5078
 pkgdesc="Harmonia Power/Health/Sensors/Vibrator/Input HAL client daemon and CLI"
-url="https://github.com/harmonia-os/harmonia-ports"
+url="https://github.com/harmonia-os/harmonia-hal"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="libbase libcutils liblog libbinder_ndk"
 makedepends="$depends"
 options="!check"
 source="
-	meson.build
-	harmonia_hald.cpp
-	harmonia_hal_ctl.cpp
-	harmonia-hal.rc
+	harmonia-hal-$_commit.tar::git+https://github.com/harmonia-os/harmonia-hal#commit=$_commit
 	"
-builddir="$srcdir"
+builddir="$srcdir/harmonia-hal-$_commit"
 
 build() {
 	android-meson . output
@@ -28,8 +26,5 @@ package() {
 }
 
 sha512sums="
-8e5fb6abbcd9fe210a9923d988506200c9aea8bca01a3473823384d519bb427665dffc1eb4df51d7e6e6c0bf2effb0080a6f47ecef30a70cacf054b6e52a05fb  meson.build
-0cc3fad245eb0456ca645f08ef03cc601e07c923d523c16bdacbd3558b41dae2ebc19abd607c5a09b7ee04b96bd7ad2b212201b11c646c23ab27d8217b5242bc  harmonia_hald.cpp
-a6d3bac0ede70f82fa077674e5a5fb9ee080cf40d08989ee489db486c97a7fa2cb5862a01a4ebd997d50427ad2b4a45a3122017679b28dc47ab0905c1da6c96b  harmonia_hal_ctl.cpp
-e05fe215d822fff20ecd884e8dc69dd0521981c2857262f8251995ec4304518ee1e8ea0ca77f8038264e93064dcdbf7e7b86372f4a98d2b5fe0b2fd6b7d38d6b  harmonia-hal.rc
+c1efa6b4bd67bc8a7048d25d3443303242c657e34856ef0c8b35cea613dc4a3ed28aebc5b793709e454716611d6f2ebd6d5816ecfe1ba9a1774415e7aeff0098  harmonia-hal-4f6e6f41272a4ed5f4b4ab652c242c004c4b5078.tar
 "
