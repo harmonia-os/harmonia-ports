@@ -1,0 +1,44 @@
+pkgname=vintf
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Harmonia OS framework VINTF manifest and compatibility matrices"
+url="https://github.com/LineageOS/android_hardware_interfaces"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libvintf"
+makedepends="libvintf libbase liblog libselinux libtinyxml2 zlib"
+options="!check"
+
+_hwif=a0221f11248a924532444fc7de85d41998b9fe1e
+source="
+	hwif-fcm-$_hwif.tar::git+https://github.com/LineageOS/android_hardware_interfaces#commit=$_hwif&path=compatibility_matrices
+	manifest.xml
+	compatibility_matrix.device.xml
+	vintf-check.cpp
+	"
+builddir="$srcdir"
+
+build() {
+	$CXX -O2 -std=gnu++20 -DANDROID -o "$srcdir/vintf-check" "$srcdir/vintf-check.cpp" \
+		-lvintf -lbase -llog -lselinux -ltinyxml2 -lz
+}
+
+package() {
+	local dst="$pkgdir/system/etc/vintf"
+	install -Dm644 "$srcdir/manifest.xml" "$dst/manifest.xml"
+	install -Dm644 "$srcdir/compatibility_matrix.device.xml" "$dst/compatibility_matrix.device.xml"
+	install -Dm755 "$srcdir/vintf-check" "$pkgdir/system/bin/vintf-check"
+
+	local v
+	for v in 7 8 202404 202504 202604 202704; do
+		local src="$srcdir/hwif-fcm-$_hwif/compatibility_matrices/compatibility_matrix.$v.xml"
+		[ -f "$src" ] && install -Dm644 "$src" "$dst/compatibility_matrix.$v.xml"
+	done
+}
+
+sha512sums="
+95b282095e4db7684e97e7b0c407aa3b4551c5b57d47e59a6bff88677537ceeca83e71554dc93270548f199838110db29a1489766bba529efa81f951166cbe4c  hwif-fcm-a0221f11248a924532444fc7de85d41998b9fe1e.tar
+b7addbbc8429f3cab755cf9f2adda83f24b8238aa06a5925c9cb4aca18d2e43072003145d12505e9e0992796359d6452b9425c7aeda2b5b5d3dd11bf4e5dd27a  manifest.xml
+801fcbe97c6ccb5610734dabfd5baab30d4ebdaee873432e04aaeffb4696f10280be8a6b0707202e4f20cc8bd0ba2585c63ec9411b58775646e518f8915e7061  compatibility_matrix.device.xml
+d6bc54b3595109b0423adf0aff04d9c7917e67a12a6a05d8f2a498b9edb5322ac52798f7be552db99a98f21d1d803af8ccae162e93937a484e75a5462d7e3365  vintf-check.cpp
+"

@@ -1,0 +1,51 @@
+pkgname=hidl-allocator
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Android HIDL ashmem allocator HAL service (android.hidl.allocator@1.0)"
+url="https://android.googlesource.com/platform/system/libhidl"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libhidlbase libbase liblog libutils libcutils"
+makedepends="$depends"
+options="!check"
+
+_hidl=061055fc4dad78e5d25a77d9217001794656f16b
+source="
+	libhidl-alloc-$_hidl.tar::git+https://android.googlesource.com/platform/system/libhidl#commit=$_hidl&path=transport
+	hidl-allocator-rc.patch
+	"
+builddir="$srcdir/libhidl-alloc-$_hidl"
+
+prepare() {
+	patch -p1 -N --no-backup-if-mismatch < "$srcdir/hidl-allocator-rc.patch"
+	hidl-gen -R -p . -r android.hidl:transport -o gen -L c++-sources android.hidl.allocator@1.0
+	hidl-gen -R -p . -r android.hidl:transport -o gen -L c++-headers android.hidl.allocator@1.0
+}
+
+build() {
+	local def="$builddir/transport/allocator/1.0/default"
+	local out="$srcdir/out"
+	mkdir -p "$out"
+	$CXX -O2 -std=gnu++20 -fno-rtti -DANDROID \
+		-I"$builddir/gen" -I"$def" \
+		-o "$out/android.hidl.allocator@1.0-service" \
+		"$def/AshmemAllocator.cpp" \
+		"$def/service.cpp" \
+		"$builddir/gen/android/hidl/allocator/1.0/AllocatorAll.cpp" \
+		-lhidlbase -lbase -llog -lutils -lcutils
+}
+
+package() {
+	local def="$builddir/transport/allocator/1.0/default"
+	install -Dm755 "$srcdir/out/android.hidl.allocator@1.0-service" \
+		"$pkgdir/system/bin/hw/android.hidl.allocator@1.0-service"
+	install -Dm644 "$def/android.hidl.allocator@1.0-service.rc" \
+		"$pkgdir/system/etc/init/android.hidl.allocator@1.0-service.rc"
+	install -Dm644 "$def/android.hidl.allocator@1.0-service.xml" \
+		"$pkgdir/system/etc/vintf/manifest/android.hidl.allocator@1.0-service.xml"
+}
+
+sha512sums="
+a0189e01914e826f13214503dd6a2fa319f48a54ded0a27ed985e7d6ef1bdf8608a5a34dce2b3727745146fe18562bb39d18ed3986be617de3a518d5529249f8  libhidl-alloc-061055fc4dad78e5d25a77d9217001794656f16b.tar
+0e366810fc2fe35252ee96d46025ff7f0218a84e1de1d9fa6e86ccc4e255ff7e3bf9d775a94f8ca8e4273da211f758649451853714acf0beecfb71362c426498  hidl-allocator-rc.patch
+"

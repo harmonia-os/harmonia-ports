@@ -39,6 +39,7 @@ on early-fs
 on post-fs
     mkdir /metadata/vold 0700 root root
     exec - root system -- /system/bin/apexd --bootstrap
+    restorecon /apex/apex-info-list.xml
     exec - root root -- /system/bin/linkerconfig --target /linkerconfig
     chmod 0644 /linkerconfig/ld.config.txt
     perform_apex_config
