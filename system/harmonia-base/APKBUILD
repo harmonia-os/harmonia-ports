@@ -5,7 +5,7 @@ pkgdesc="Harmonia OS root filesystem layout and platform configuration"
 url="https://github.com/harmonia-os/harmonia-ports"
 arch="x86_64 aarch64"
 license="Apache-2.0"
-depends="bionic libcxx init apexd linkerconfig servicemanager hwservicemanager secilc sepolicy vintf hidl-allocator libsync libapexsupport libnativewindow hwc-drm-bridge harmonia-audio harmonia-hal harmonia-net e2fsprogs f2fs-tools keystore2 gatekeeperd vold bash coreutils"
+depends="bionic libcxx init apexd linkerconfig servicemanager hwservicemanager secilc sepolicy vintf hidl-allocator libsync libapexsupport libnativewindow harmonia-display harmonia-audio harmonia-hal harmonia-net e2fsprogs f2fs-tools keystore2 gatekeeperd vold bash coreutils"
 options="!check"
 
 _core=65d661b1a536701e8b118be4e9728d7b5ca727c9

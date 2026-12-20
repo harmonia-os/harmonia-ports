@@ -1,31 +1,22 @@
-# Harmonia HWC-DRM bridge daemon, library, CLI, and graphics NDK AIDL libraries.
-pkgname=hwc-drm-bridge
+# Harmonia display daemon (Composer3/Allocator/DRM bridge), library, CLI, and graphics NDK AIDL libs.
+pkgname=harmonia-display
 pkgver=17.0.0
 pkgrel=0
-pkgdesc="Harmonia Composer3/Allocator AIDL client and HWC-DRM bridge"
-url="https://github.com/harmonia-os/hwc-drm-bridge"
+pkgdesc="Harmonia Display HAL (Composer3/Allocator/DRM) bridge daemon and CLI"
+url="https://github.com/harmonia-os/harmonia-display"
 arch="x86_64 aarch64"
 license="Apache-2.0"
 depends="libbase libcutils liblog libbinder_ndk libhidlbase libsync libnativewindow libvndksupport"
 makedepends="$depends"
 options="!check"
 
-_bridge=7bb1a8de318ab2ebceefe8651cef964229b0843b
+_display=6b52bedb5c597e92a0de7cae36e3744cc4d8268e
 _hw_if=a0221f11248a924532444fc7de85d41998b9fe1e
 source="
-	hwc-drm-bridge-$_bridge.tar::git+https://github.com/harmonia-os/hwc-drm-bridge#commit=$_bridge
+	harmonia-display-$_display.tar::git+https://github.com/harmonia-os/harmonia-display#commit=$_display
 	hw-if-gfx-$_hw_if.tar::git+https://github.com/LineageOS/android_hardware_interfaces#commit=$_hw_if&path=common/aidl,common/support,drm/common/aidl,graphics/common/aidl,graphics/allocator/aidl,graphics/composer/aidl,graphics/mapper/stable-c/include
-	gralloc_pool_aidl.cpp
-	backend_hidl_stub.cpp
-	hwc-drm-bridge-rc.patch
-	hwc-drm-bridge-init-order.patch
 	"
 builddir="$srcdir"
-
-prepare() {
-	patch -d "$srcdir/hwc-drm-bridge-$_bridge" -p1 -i "$srcdir/hwc-drm-bridge-rc.patch"
-	patch -d "$srcdir/hwc-drm-bridge-$_bridge" -p1 -i "$srcdir/hwc-drm-bridge-init-order.patch"
-}
 
 _gen_aidl_lib() {
 	local name="$1" pkg_path="$2" extra_flags="$3" inc_args="$4" link_libs="$5"
@@ -53,7 +44,7 @@ _gen_aidl_lib() {
 
 build() {
 	local hw="$srcdir/hw-if-gfx-$_hw_if"
-	local br="$srcdir/hwc-drm-bridge-$_bridge"
+	local br="$srcdir/harmonia-display-$_display"
 	local common="$hw/common/aidl"
 	local drmc="$hw/drm/common/aidl"
 	local gfxc="$hw/graphics/common/aidl"
@@ -103,21 +94,19 @@ build() {
 
 	local inc_flags="-I$srcdir/gen/inc -I$sup/include -I$mapinc -I$br/include -I$br/src -I$SYSROOT/usr/include"
 
-	# Compile libaidlcommonsupport
-	"$CXX" $CXXFLAGS -std=c++20 -D__ANDROID_API__=37 -fPIC $inc_flags \
+	"$CXX" $CXXFLAGS -std=c++20 -fPIC $inc_flags \
 		-c "$sup/NativeHandle.cpp" -o "$srcdir/out/NativeHandle.o"
 
-	# Compile libhwc_drm_bridge.so
 	local lib_objs=("$srcdir/out/NativeHandle.o")
 	local src
 	for src in \
 		"$br/src/backend_aidl.cpp" \
-		"$srcdir/backend_hidl_stub.cpp" \
+		"$br/src/backend_hidl_stub.cpp" \
 		"$br/src/bridge_service.cpp" \
 		"$br/src/drm_device.cpp" \
-		"$srcdir/gralloc_pool_aidl.cpp"; do
+		"$br/src/gralloc_pool.cpp"; do
 		local obj="$srcdir/out/$(basename "${src%.cpp}").o"
-		"$CXX" $CXXFLAGS -std=c++20 -D__ANDROID_API__=37 -fPIC $inc_flags \
+		"$CXX" $CXXFLAGS -std=c++20 -fPIC $inc_flags \
 			-c "$src" -o "$obj"
 		lib_objs+=("$obj")
 	done
@@ -132,37 +121,31 @@ build() {
 		-landroid.hardware.common-V2-ndk \
 		-lbinder_ndk -lbase -lcutils -llog -lsync -lvndksupport
 
-	# Compile hwc-drm-bridged
-	"$CXX" $CXXFLAGS -std=c++20 -D__ANDROID_API__=37 $inc_flags \
+	"$CXX" $CXXFLAGS -std=c++20 $inc_flags \
 		"$br/src/daemon_main.cpp" \
-		-o "$srcdir/out/hwc-drm-bridged" \
+		-o "$srcdir/out/harmonia-displayd" \
 		-L"$srcdir/out" -L"$SYSROOT/usr/lib" \
 		-lhwc_drm_bridge -lbinder_ndk -lhidlbase -lbase -llog
 
-	# Compile hwc-drm-ctl
-	"$CXX" $CXXFLAGS -std=c++20 -D__ANDROID_API__=37 $inc_flags \
+	"$CXX" $CXXFLAGS -std=c++20 $inc_flags \
 		"$br/src/ctl_main.cpp" \
-		-o "$srcdir/out/hwc-drm-ctl" \
+		-o "$srcdir/out/harmonia-display-ctl" \
 		-L"$srcdir/out" -L"$SYSROOT/usr/lib" \
 		-lhwc_drm_bridge
 }
 
 package() {
-	local br="$srcdir/hwc-drm-bridge-$_bridge"
+	local br="$srcdir/harmonia-display-$_display"
 	install -d "$pkgdir/usr/lib" "$pkgdir/system/bin" "$pkgdir/system/etc/init" \
 		"$pkgdir/usr/include/harmonia"
 	install -m755 "$srcdir"/out/lib*.so "$pkgdir/usr/lib/"
-	install -m755 "$srcdir/out/hwc-drm-bridged" "$pkgdir/system/bin/hwc-drm-bridged"
-	install -m755 "$srcdir/out/hwc-drm-ctl" "$pkgdir/system/bin/hwc-drm-ctl"
-	install -m644 "$br/hwc-drm-bridge.rc" "$pkgdir/system/etc/init/hwc-drm-bridge.rc"
+	install -m755 "$srcdir/out/harmonia-displayd" "$pkgdir/system/bin/harmonia-displayd"
+	install -m755 "$srcdir/out/harmonia-display-ctl" "$pkgdir/system/bin/harmonia-display-ctl"
+	install -m644 "$br/harmonia-display.rc" "$pkgdir/system/etc/init/harmonia-display.rc"
 	install -m644 "$br/include/harmonia/hwc_drm_bridge.h" "$pkgdir/usr/include/harmonia/hwc_drm_bridge.h"
 }
 
 sha512sums="
-537cbbe027efeca7b40f011078d2bc88ed348be5c5c427339dbb21673361f8d6e1422b8bd46b54b59a5184204292131559bf56c428745914a4468f368fec1a4b  hwc-drm-bridge-7bb1a8de318ab2ebceefe8651cef964229b0843b.tar
+befc90f68645a76de38260e2616cb589c31a83cb67f912f11bcc0dfd255e5d97798b20a1cc9ff7ffbb639eb4dc1695bd7dda51125a7fd6d8b9509b06353d233a  harmonia-display-6b52bedb5c597e92a0de7cae36e3744cc4d8268e.tar
 7ff9d9493b979f2e2740f5068153462b0577383bf8599ba24687ebf6d6280f9717856f3ea0aeaace322277f2ce12760e531646cf22766a5f37e5b0145fd048a5  hw-if-gfx-a0221f11248a924532444fc7de85d41998b9fe1e.tar
-dc06f54227a56eb5a7562f7662bda4f48bf703361fb0abc1a93fceadab973639f75914c9e6e104353de8e520330a3ffdc867bf0a4ec886c26f864a214cedd02f  gralloc_pool_aidl.cpp
-c5db2393e2c33cd84603a2cae210aa3082076b272252ca38a5d4a05e498bce6eaef8feead28a0ef7547370088d293a97432655ba0b61e616b78f58f10655826e  backend_hidl_stub.cpp
-e46bc09914529130d32078c1860d8d7e0217b927c6d8e496680041f6a3b0450a7ead81d1bcb518013189665f7506df71dfb0051fcf6df7d4b67e8c2383e78b83  hwc-drm-bridge-rc.patch
-c9740896be5dec7d490ce04fa41605c20618feb378e4ce0b79f25e66eac26d27d522c309629ec061673c223ae50033def94aa524e4cd5e6063e5fbabbc2d8082  hwc-drm-bridge-init-order.patch
 "
