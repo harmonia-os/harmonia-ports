@@ -1,0 +1,7 @@
+libclang_rt.asan-x86_64-android.so
+libclang_rt.ubsan_standalone-x86_64-android.so
+libclang_rt.tsan-x86_64-android.so
+libclang_rt.asan-aarch64-android.so
+libclang_rt.hwasan-aarch64-android.so
+libclang_rt.ubsan_standalone-aarch64-android.so
+libclang_rt.tsan-aarch64-android.so

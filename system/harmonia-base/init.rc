@@ -37,6 +37,7 @@ on early-fs
     start vold
 
 on post-fs
+    restorecon /metadata
     mkdir /metadata/vold 0700 root root
     exec - root system -- /system/bin/apexd --bootstrap
     restorecon /apex/apex-info-list.xml
@@ -72,9 +73,21 @@ on post-fs-data
     mkdir /data/vendor_de 0771 root root encryption=None
     mkdir /data/media 0770 media_rw media_rw encryption=None
     mkdir /data/data 0771 system system encryption=None
+    mkdir /metadata/apex 0755 root system
     mkdir /data/apex 0755 root system encryption=None
     mkdir /data/apex/active 0755 root system
+    mkdir /data/apex/backup 0700 root system
+    mkdir /data/apex/decompressed 0755 root system
+    mkdir /data/apex/hashtree 0700 root system
+    mkdir /data/apex/sessions 0700 root system
+    mkdir /data/apex/ota_reserved 0700 root system
     init_user0
+    start apexd
+    wait_for_prop apexd.status activated
+    restorecon /apex/apex-info-list.xml
+    exec - root root -- /system/bin/linkerconfig --target /linkerconfig
+    chmod 0644 /linkerconfig/ld.config.txt
+    perform_apex_config
 
 on boot
     ifup lo
@@ -83,6 +96,14 @@ on boot
     class_start core
     class_start hal
     class_start main
+
+service apexd /system/bin/apexd
+    class core
+    user root
+    group system
+    oneshot
+    disabled
+    capabilities CHOWN DAC_OVERRIDE DAC_READ_SEARCH FOWNER SYS_ADMIN MKNOD
 
 service ueventd /system/bin/ueventd
     class core

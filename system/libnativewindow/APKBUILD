@@ -1,0 +1,37 @@
+# Android native window & hardware buffer LLNDK compatibility library (libnativewindow).
+pkgname=libnativewindow
+pkgver=17.0.0
+pkgrel=0
+_native=2366c0f273df2d37a667e96c1c267d3459bf4568
+pkgdesc="Android native window LLNDK library"
+url="https://github.com/LineageOS/android_frameworks_native"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libcutils liblog"
+makedepends="$depends"
+options="!check"
+source="
+	native-window-$_native.tar::git+https://github.com/LineageOS/android_frameworks_native#commit=$_native&path=libs/nativewindow/include,libs/arect/include,libs/nativebase/include
+	meson.build
+	nativewindow_compat.cpp
+	"
+builddir="$srcdir/native-window-$_native/libs/nativewindow"
+
+prepare() {
+	cp "$srcdir/meson.build" "$srcdir/nativewindow_compat.cpp" .
+}
+
+build() {
+	android-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+86c22b8a6c1f689ba6509f88b8f097f026708eb09b54c5637322f6c58f56973c4b1acf0e108cfbfb690bca665b6bf29422d45d17108835ae69f5564a5bfd11d2  native-window-2366c0f273df2d37a667e96c1c267d3459bf4568.tar
+2902f784b565d91968d7154cbab4ed6d1e997131e43607704f392702cbee8bbf40bafb346e0650eff42472868ba038265070b8f3ace9bd4de65e48f8e175ea03  meson.build
+423f943400feca4eb4cb9bf530e1c35ac209473e2d684c13e83b3dc6587c74501704768e9507f4683862d5c3523ca8b6ff6ab61f409af78735f1a2f490a6639c  nativewindow_compat.cpp
+"

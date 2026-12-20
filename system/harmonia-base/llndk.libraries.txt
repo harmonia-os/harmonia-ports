@@ -4,9 +4,12 @@ libGLESv2.so
 libGLESv3.so
 libRS.so
 libandroid_net.so
+libapexsupport.so
 libbinder_ndk.so
 libc.so
 libcgrouprc.so
+libclang_rt.asan-x86_64-android.so
+libclang_rt.asan-aarch64-android.so
 libdl.so
 libdl_android.so
 libft2.so

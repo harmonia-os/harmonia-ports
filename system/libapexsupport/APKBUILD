@@ -1,0 +1,37 @@
+# Android APEX support library (libapexsupport), LLNDK.
+pkgname=libapexsupport
+pkgver=17.0.0
+pkgrel=0
+_apex=59d83a85755f8d9583c72483625d2bdb5f6e1d5c
+pkgdesc="Android APEX runtime support library"
+url="https://github.com/LineageOS/android_system_apex"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="liblog"
+makedepends="$depends"
+options="!check"
+source="
+	apex-support-$_apex.tar::git+https://github.com/LineageOS/android_system_apex#commit=$_apex&path=libs/libapexsupport
+	meson.build
+	apexinfo.cpp
+	"
+builddir="$srcdir/apex-support-$_apex/libs/libapexsupport"
+
+prepare() {
+	cp "$srcdir/meson.build" "$srcdir/apexinfo.cpp" .
+}
+
+build() {
+	android-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+}
+
+sha512sums="
+5739d3c29570643946456b023f6dc0718edf7b3fb23db0801b96f8ee252e8763bce58b5d91a05bb9ca41aef933efd3958448f3672f5102c0ba9359c5c822711b  apex-support-59d83a85755f8d9583c72483625d2bdb5f6e1d5c.tar
+97b005f27f7e1ed18c58e3f26b7d34b5da34fdd284694dc353222a633048fab246182499d0a4713a926d59c9fae72bc26c98fe858bc52fbf0d0524c54106049e  meson.build
+bda8f1cd374a4e2e7692813ca54dbffafe6ddc1c37dc4e589d1b239c7b0781912ee482b820a0223d6cdad889262a56c42debd0a41106b4561a620045e8621ea0  apexinfo.cpp
+"
