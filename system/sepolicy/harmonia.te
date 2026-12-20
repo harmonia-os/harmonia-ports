@@ -78,3 +78,45 @@ allow surfaceflinger tmpfs:sock_file create_file_perms;
 allow surfaceflinger kmsg_device:chr_file rw_file_perms;
 allow harmonia_smoketest tmpfs:sock_file rw_file_perms;
 allow harmonia_smoketest surfaceflinger:unix_stream_socket connectto;
+
+# harmonia-audiod runs in audioserver domain and exposes /run/harmonia-audio.sock.
+allow audioserver tmpfs:dir { create rw_dir_perms };
+allow audioserver tmpfs:sock_file create_file_perms;
+allow audioserver kmsg_device:chr_file rw_file_perms;
+allow harmonia_smoketest audioserver:unix_stream_socket connectto;
+
+# harmonia-hald: Power, Health, Sensors, Vibrator, Light, Thermal, Input HAL client.
+type harmonia_hald, domain, coredomain;
+type harmonia_hald_exec, exec_type, file_type, system_file_type;
+init_daemon_domain(harmonia_hald)
+binder_use(harmonia_hald)
+hal_client_domain(harmonia_hald, hal_power)
+hal_client_domain(harmonia_hald, hal_health)
+hal_client_domain(harmonia_hald, hal_sensors)
+hal_client_domain(harmonia_hald, hal_vibrator)
+hal_client_domain(harmonia_hald, hal_light)
+hal_client_domain(harmonia_hald, hal_thermal)
+allow harmonia_hald tmpfs:dir { create rw_dir_perms };
+allow harmonia_hald tmpfs:sock_file create_file_perms;
+allow harmonia_hald kmsg_device:chr_file rw_file_perms;
+allow harmonia_hald input_device:dir r_dir_perms;
+allow harmonia_hald input_device:chr_file r_file_perms;
+allow harmonia_smoketest harmonia_hald:unix_stream_socket connectto;
+
+# harmonia-netd: Wifi, Bluetooth, Radio/RIL HAL client.
+type harmonia_netd, domain, coredomain;
+type harmonia_netd_exec, exec_type, file_type, system_file_type;
+init_daemon_domain(harmonia_netd)
+binder_use(harmonia_netd)
+hal_client_domain(harmonia_netd, hal_wifi)
+hal_client_domain(harmonia_netd, hal_wifi_supplicant)
+hal_client_domain(harmonia_netd, hal_wifi_hostapd)
+hal_client_domain(harmonia_netd, hal_bluetooth)
+hal_client_domain(harmonia_netd, hal_telephony)
+allow harmonia_netd tmpfs:dir { create rw_dir_perms };
+allow harmonia_netd tmpfs:sock_file create_file_perms;
+allow harmonia_netd kmsg_device:chr_file rw_file_perms;
+allow harmonia_netd sysfs_net:dir r_dir_perms;
+allow harmonia_netd sysfs_net:file r_file_perms;
+allow harmonia_netd sysfs:dir r_dir_perms;
+allow harmonia_smoketest harmonia_netd:unix_stream_socket connectto;

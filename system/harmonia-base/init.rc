@@ -43,7 +43,7 @@ on post-fs
     restorecon /apex/apex-info-list.xml
     exec - root root -- /system/bin/linkerconfig --target /linkerconfig
     chmod 0644 /linkerconfig/ld.config.txt
-    perform_apex_config
+    perform_apex_config --bootstrap
 
 on late-fs
     class_start early_hal
@@ -82,11 +82,15 @@ on post-fs-data
     mkdir /data/apex/sessions 0700 root system
     mkdir /data/apex/ota_reserved 0700 root system
     init_user0
+    enter_default_mount_ns
     start apexd
     wait_for_prop apexd.status activated
+    setprop apex.all.ready true
+    restorecon /apex
     restorecon /apex/apex-info-list.xml
     exec - root root -- /system/bin/linkerconfig --target /linkerconfig
     chmod 0644 /linkerconfig/ld.config.txt
+    restorecon_recursive /linkerconfig
     perform_apex_config
 
 on boot

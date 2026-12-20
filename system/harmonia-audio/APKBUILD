@@ -1,0 +1,35 @@
+# Harmonia Audio HAL AIDL client and audio bridge daemon.
+pkgname=harmonia-audio
+pkgver=0.1.0
+pkgrel=0
+pkgdesc="Harmonia Audio HAL AIDL client daemon and CLI bridge"
+url="https://github.com/harmonia-os/harmonia-ports"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbase libcutils liblog libbinder_ndk"
+makedepends="$depends"
+options="!check"
+source="
+	meson.build
+	harmonia_audiod.cpp
+	harmonia_audio_ctl.cpp
+	harmonia-audio.rc
+	"
+builddir="$srcdir"
+
+build() {
+	android-meson . output
+	meson compile -C output
+}
+
+package() {
+	DESTDIR="$pkgdir" meson install -C output
+	install -Dm644 harmonia-audio.rc "$pkgdir/system/etc/init/harmonia-audio.rc"
+}
+
+sha512sums="
+5b7e7c1cf4235dba2e16668755717524bd8da83670ffa8483d21555eda4fe3f3876b914e62ce97f42723b898484bf00f012d3499dbd8f257aa11065f8f5d9ad0  meson.build
+4c433e7aac7429e8c3e1c2d87ebc12d480394c17e27fd3b1db7f55ffc25e7946cae0e0dc468aa737038974b200b31620c4caae78555c5788902aaefe1f368368  harmonia_audiod.cpp
+6fb317998ce3a5a3d3917834878ab9ed9b36e71028a520dc8a135b3a14cd889a52272828dbd47fa261dbeedc6198b82b604d84b3dae9755d75a31d4618fc70af  harmonia_audio_ctl.cpp
+42b452684ceb3f826b45947ded8128fa2ef4d307b2fe544a89d0395f3609ca9496afede515d89d2991b2448518f4ba3f943bd88cfed0af859ade05239f683e88  harmonia-audio.rc
+"
