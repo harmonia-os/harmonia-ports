@@ -166,10 +166,18 @@ if [ -f "$DEV_DIR/proprietary-firmware.txt" ]; then
 		if [ "$(misc building_${part_name}_image)" = true ]; then
 			continue
 		fi
-		[ -f "$VENDOR_DIR/radio/$img" ] || {
-			echo "missing $img: run $DEV_DIR/extract-files.py <stock firmware>" >&2
-			exit 1
-		}
+		if [ ! -f "$VENDOR_DIR/radio/$img" ]; then
+			case "$part_name" in
+				boot|dtbo|vendor_boot|system_dlkm|vendor_dlkm|odm_dlkm)
+					echo "missing $img: run $DEV_DIR/extract-files.py <stock firmware>" >&2
+					exit 1
+					;;
+				*)
+					echo "note: skipping optional firmware $img (not yet extracted)" >&2
+					continue
+					;;
+			esac
+		fi
 		cp --sparse=always "$VENDOR_DIR/radio/$img" "$TF/IMAGES/$img"
 	done
 fi
