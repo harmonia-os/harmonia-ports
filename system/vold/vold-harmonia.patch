@@ -1,0 +1,100 @@
+--- a/main.cpp	2026-12-20 14:21:07.156533206 +0300
++++ b/main.cpp	2026-12-20 14:21:07.178454161 +0300
+@@ -88,10 +88,10 @@
+ 
+     sehandle = selinux_android_file_context_handle();
+     if (!sehandle) {
+-        LOG(ERROR) << "Failed to get SELinux file contexts handle";
+-        exit(1);
++        LOG(WARNING) << "No SELinux file contexts handle; continuing without SELinux labeling";
++    } else {
++        selinux_android_set_sehandle(sehandle);
+     }
+-    selinux_android_set_sehandle(sehandle);
+ 
+     mkdir("/dev/block/vold", 0755);
+ 
+@@ -133,13 +133,7 @@
+     ATRACE_END();
+     LOG(DEBUG) << "VoldNativeService::start() completed OK";
+ 
+-    ATRACE_BEGIN("VendorVoldNativeService::try_start");
+-    if (android::vold::VendorVoldNativeService::try_start() != android::OK) {
+-        LOG(ERROR) << "Unable to start VendorVoldNativeService";
+-        exit(1);
+-    }
+-    ATRACE_END();
+-    LOG(DEBUG) << "VendorVoldNativeService::try_start() completed OK";
++    // VendorVoldNativeService omitted in Harmonia Aşama 1.
+ 
+     ATRACE_BEGIN("NetlinkManager::start");
+     if (nm->start()) {
+@@ -308,7 +302,7 @@
+                        const char* tag, const char* file, unsigned int line, const char* message) {
+     logd_logger(log_buffer_id, severity, tag, file, line, message);
+ 
+-    if (severity >= android::base::WARNING) {
++    if (severity >= android::base::INFO) {
+         static bool early_boot_done = false;
+ 
+         // If metadata encryption setup (fscrypt_mount_metadata_encrypted) or
+--- a/FsCrypt.cpp	2026-12-20 14:21:07.156578589 +0300
++++ b/FsCrypt.cpp	2026-12-20 14:21:07.178738189 +0300
+@@ -586,15 +586,7 @@
+     return true;
+ }
+ 
+-static void remove_casefolding_from_folder(std::string const& folder, std::string const& leaf) {
+-    std::string original_folder = android::base::GetProperty("ro.casefolding.original_folder", "");
+-    if (original_folder.empty()) return;
+-
+-    original_folder = StringPrintf("%s/%s", original_folder.c_str(), leaf.c_str());
+-    interface_cast<ICasefoldingRemover>(
+-            defaultServiceManager()->waitForService(String16("android.os.casefoldingremover")))
+-            ->moveFolder(String16(original_folder.c_str()), String16(folder.c_str()));
+-}
++static void remove_casefolding_from_folder(std::string const&, std::string const&) {}
+ 
+ static bool prepare_special_dirs() {
+     // Ensure that /data/data and its "alias" /data/user/0 exist, and create the
+--- a/Utils.cpp	2026-12-20 14:21:07.156627470 +0300
++++ b/Utils.cpp	2026-12-20 14:21:07.179017558 +0300
+@@ -106,7 +106,7 @@
+     auto secontext = std::unique_ptr<char, void (*)(char*)>(nullptr, freecon);
+     char* tmp_secontext;
+ 
+-    if (selabel_lookup(sehandle, &tmp_secontext, cpath, S_IFBLK) == 0) {
++    if (sehandle && selabel_lookup(sehandle, &tmp_secontext, cpath, S_IFBLK) == 0) {
+         secontext.reset(tmp_secontext);
+         if (setfscreatecon(secontext.get()) != 0) {
+             LOG(ERROR) << "Failed to setfscreatecon for device node " << path;
+@@ -483,7 +483,7 @@
+     auto secontext = std::unique_ptr<char, void (*)(char*)>(nullptr, freecon);
+     char* tmp_secontext;
+ 
+-    if (selabel_lookup(sehandle, &tmp_secontext, cpath, S_IFDIR) == 0) {
++    if (sehandle && selabel_lookup(sehandle, &tmp_secontext, cpath, S_IFDIR) == 0) {
+         secontext.reset(tmp_secontext);
+         if (setfscreatecon(secontext.get()) != 0) {
+             LOG(ERROR) << "Failed to setfscreatecon for directory " << path;
+--- a/vold_prepare_subdirs.cpp	2026-12-20 14:21:07.156682346 +0300
++++ b/vold_prepare_subdirs.cpp	2026-12-20 14:21:07.179184829 +0300
+@@ -60,7 +60,7 @@
+     auto secontext = std::unique_ptr<char, void (*)(char*)>(nullptr, freecon);
+     char* tmp_secontext;
+ 
+-    if (selabel_lookup(sehandle, &tmp_secontext, path.c_str(), S_IFDIR) == 0) {
++    if (sehandle && selabel_lookup(sehandle, &tmp_secontext, path.c_str(), S_IFDIR) == 0) {
+         secontext.reset(tmp_secontext);
+         if (user_id != (uid_t)-1) {
+             if (selinux_android_context_with_level(secontext.get(), &tmp_secontext, user_id,
+@@ -183,8 +183,7 @@
+ static bool prepare_subdirs(const std::string& volume_uuid, int user_id, int flags) {
+     struct selabel_handle* sehandle = selinux_android_file_context_handle();
+     if (!sehandle) {
+-        LOG(ERROR) << "Failed to get SELinux file contexts handle";
+-        return false;
++        LOG(WARNING) << "No SELinux file contexts handle; continuing without SELinux labeling";
+     }
+ 
+     if (flags & android::os::IVold::STORAGE_FLAG_DE) {

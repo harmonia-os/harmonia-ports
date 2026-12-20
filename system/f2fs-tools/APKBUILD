@@ -1,0 +1,60 @@
+pkgname=f2fs-tools
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="F2FS filesystem utilities (make_f2fs, fsck.f2fs, libf2fs_sparseblock)"
+url="https://android.googlesource.com/platform/external/f2fs-tools"
+arch="x86_64 aarch64"
+license="GPL-2.0-only"
+depends="libbase libcutils liblog zlib"
+makedepends="$depends"
+options="!check"
+
+_f2fs=c64468cb6397fb63bded0f549438b472f7e7cf88
+_e2fsprogs=347a1592a840e193b9c52674227d72c9c3cc1a69
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_extras=378b92d7f4511cb3f23a34fecc694b9704530374
+source="
+	f2fs-tools-$_f2fs.tar::git+https://android.googlesource.com/platform/external/f2fs-tools#commit=$_f2fs
+	external-e2fsprogs-$_e2fsprogs.tar::git+https://github.com/LineageOS/android_external_e2fsprogs#commit=$_e2fsprogs&path=lib
+	core-f2fs-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=include,libsparse
+	extras-f2fs-$_extras.tar::git+https://github.com/LineageOS/android_system_extras#commit=$_extras&path=f2fs_utils
+	prelude.meson
+	f2fs-tools-x86_64.meson
+	f2fs-tools-aarch64.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/external "$_tree"/system "$_tree"/bionic/libc
+	ln -sfn "$srcdir"/f2fs-tools-$_f2fs "$_tree"/external/f2fs-tools
+	ln -sfn "$srcdir"/external-e2fsprogs-$_e2fsprogs "$_tree"/external/e2fsprogs
+	ln -sfn "$srcdir"/core-f2fs-$_core "$_tree"/system/core
+	ln -sfn "$srcdir"/extras-f2fs-$_extras "$_tree"/system/extras
+	cat "$srcdir"/prelude.meson "$srcdir"/f2fs-tools-$CARCH.meson > "$_tree"/meson.build
+}
+
+build() {
+	android-meson "$_tree" output
+	meson compile -C output
+}
+
+package() {
+	install -Dm755 output/make_f2fs "$pkgdir/system/bin/make_f2fs"
+	install -Dm755 output/fsck.f2fs "$pkgdir/system/bin/fsck.f2fs"
+	ln -sf fsck.f2fs "$pkgdir/system/bin/defrag.f2fs"
+	ln -sf fsck.f2fs "$pkgdir/system/bin/dump.f2fs"
+	ln -sf fsck.f2fs "$pkgdir/system/bin/resize.f2fs"
+	install -Dm755 output/libf2fs_sparseblock.so "$pkgdir/usr/lib/libf2fs_sparseblock.so"
+	install -Dm644 "$_tree/system/extras/f2fs_utils/f2fs_sparseblock.h" "$pkgdir/usr/include/f2fs_sparseblock.h"
+}
+
+sha512sums="
+1b64664e7864bc210f2cf39438a12e54667b3731aafa8a1cd0349557dbf49be52b5b3953996af105d5fa3aec1d5902838715f2fd5f72046d2218bee04c659133  f2fs-tools-c64468cb6397fb63bded0f549438b472f7e7cf88.tar
+cc86957c0cda21c68177afdcbd6d2cea9ecef43ad9edd22423e34bb49002d9d208fd84c0f8cbcce1958158406b3fbfc736e38187751b2327694daeaf700e4951  external-e2fsprogs-347a1592a840e193b9c52674227d72c9c3cc1a69.tar
+2267bebeb8bf570453f0af1de589e9b1b18ac2dc49ee910bec0eb3a9ccac3f9c2156eeb980fe979dc1bce8e472725af36c79ee13716bc41924dd807eaa7c3ca4  core-f2fs-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+3f1bef71b99511335f769e1e132b10329b80f2963f1d739e0b39580d4bb545c3b3160f6be0c7dd67ffb7005363a71a25164b28bad0890a39cc18ac26cd3abaed  extras-f2fs-378b92d7f4511cb3f23a34fecc694b9704530374.tar
+db03e14475529bd70d357cb2769e7e4210322b64e57853fc75d74acdce4b9019f77349109189049c178d44bfaf45a0eb30666737ed99903fbf8c2b2522e3d0a0  prelude.meson
+00fc2917439f55c1762d16c3ff4696aa0705b4e04af25087f61c04b8e805e812b87d02f4cec47fba61091b307cedc346dc1645ea9fcc77c4bcd55789f1f9ec12  f2fs-tools-x86_64.meson
+4087c5b873a15353429fe6fb245b4f75e8901a07dfa8f430989736710804142bfa3cc29bbb3a3a2d6d0ea048331b42bbb5a8ba8a7e149d3abfa57f45c781b9ca  f2fs-tools-aarch64.meson
+"

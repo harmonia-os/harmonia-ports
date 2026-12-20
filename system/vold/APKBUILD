@@ -1,0 +1,108 @@
+pkgname=vold
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Android volume daemon (storage mounting, metadata encryption, FBE)"
+url="https://github.com/LineageOS/android_system_vold"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbase libcutils liblog libutils libselinux boringssl libbinder libbinder_ndk libhidlbase zlib e2fsprogs f2fs-tools keystore2"
+makedepends="$depends"
+options="!check"
+
+_external_avb=01ecfc9c3df4fbe3e785185742f3313252e70a18
+_external_e2fsprogs=347a1592a840e193b9c52674227d72c9c3cc1a69
+_external_fec=90857deb7973c0ca24c79b9c1809fc9667f32c4f
+_external_fmtlib=e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed
+_external_googletest=9bcfc87429e9a9e02ccf2b8424b748f05c4842a5
+_system_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_system_extras=378b92d7f4511cb3f23a34fecc694b9704530374
+_system_fs_fs_mgr=b1dd5c6ccee0aa3019020925204ed72942a822be
+_system_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
+_system_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
+_system_vold=98ced3cebfbd68ac216f0ed2a13e450fe237363c
+_hw_if=a0221f11248a924532444fc7de85d41998b9fe1e
+_libhw=d7f13275b6a210f56110b46609a2e83b2feccd99
+source="
+	external-avb-$_external_avb.tar::git+https://github.com/LineageOS/android_external_avb#commit=$_external_avb&path=libavb
+	external-e2fsprogs-$_external_e2fsprogs.tar::git+https://github.com/LineageOS/android_external_e2fsprogs#commit=$_external_e2fsprogs&path=lib
+	external-fec-$_external_fec.tar::git+https://android.googlesource.com/platform/external/fec#commit=$_external_fec
+	external-fmtlib-$_external_fmtlib.tar::git+https://android.googlesource.com/platform/external/fmtlib#commit=$_external_fmtlib&path=include
+	external-googletest-$_external_googletest.tar::git+https://android.googlesource.com/platform/external/googletest#commit=$_external_googletest&path=googletest/include
+	system-core-vold-$_system_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_system_core&path=include,libcrypto_utils,libcutils,libprocessgroup,libsparse,libsystem,libsysutils,libutils
+	system-extras-$_system_extras.tar::git+https://github.com/LineageOS/android_system_extras#commit=$_system_extras&path=ext4_utils,libfec,libfscrypt,verity
+	system-fs-fs_mgr-$_system_fs_fs_mgr.tar::git+https://github.com/LineageOS/android_system_fs_fs_mgr#commit=$_system_fs_fs_mgr
+	system-libbase-$_system_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_system_libbase&path=include
+	system-logging-$_system_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_system_logging&path=liblog,logwrapper
+	system-vold-$_system_vold.tar::git+https://github.com/LineageOS/android_system_vold#commit=$_system_vold
+	hw-if-kms-$_hw_if.tar::git+https://github.com/LineageOS/android_hardware_interfaces#commit=$_hw_if&path=security/keymint/support
+	libhw-gk2-$_libhw.tar::git+https://github.com/LineageOS/android_hardware_libhardware#commit=$_libhw&path=include_all/hardware/hw_auth_token.h
+	fs_mgr-no-gsi.patch
+	vold-harmonia.patch
+	com_android_libdm.h
+	prelude.meson
+	vold-x86_64.meson
+	vold-aarch64.meson
+	vold-extra.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/system/fs "$_tree"/external "$_tree"/hardware "$_tree"/aconfig
+	ln -sfn "$srcdir"/external-avb-$_external_avb "$_tree"/external/avb
+	ln -sfn "$srcdir"/external-e2fsprogs-$_external_e2fsprogs "$_tree"/external/e2fsprogs
+	ln -sfn "$srcdir"/external-fec-$_external_fec "$_tree"/external/fec
+	ln -sfn "$srcdir"/external-fmtlib-$_external_fmtlib "$_tree"/external/fmtlib
+	ln -sfn "$srcdir"/external-googletest-$_external_googletest "$_tree"/external/googletest
+	ln -sfn "$srcdir"/system-core-vold-$_system_core "$_tree"/system/core
+	ln -sfn "$srcdir"/system-extras-$_system_extras "$_tree"/system/extras
+	ln -sfn "$srcdir"/system-fs-fs_mgr-$_system_fs_fs_mgr "$_tree"/system/fs/fs_mgr
+	ln -sfn "$srcdir"/system-libbase-$_system_libbase "$_tree"/system/libbase
+	ln -sfn "$srcdir"/system-logging-$_system_logging "$_tree"/system/logging
+	ln -sfn "$srcdir"/system-vold-$_system_vold "$_tree"/system/vold
+	ln -sfn "$srcdir"/hw-if-kms-$_hw_if "$_tree"/hardware/interfaces
+	ln -sfn "$srcdir"/libhw-gk2-$_libhw "$_tree"/hardware/libhardware
+	ln -sfn "$startdir"/stubs "$_tree"/stubs
+	patch -d "$srcdir"/system-fs-fs_mgr-$_system_fs_fs_mgr -p1 -N --no-backup-if-mismatch < "$srcdir"/fs_mgr-no-gsi.patch
+	patch -d "$srcdir"/system-vold-$_system_vold -p1 -N --no-backup-if-mismatch < "$srcdir"/vold-harmonia.patch
+	cp "$srcdir"/com_android_libdm.h "$_tree"/aconfig/
+	cat "$srcdir"/prelude.meson "$srcdir"/vold-$CARCH.meson "$srcdir"/vold-extra.meson > "$_tree"/meson.build
+}
+
+build() {
+	android-meson "$_tree" output
+	meson compile -C output vold vdc secdiscard vold_prepare_subdirs
+}
+
+package() {
+	local b
+	for b in vold vdc secdiscard vold_prepare_subdirs; do
+		install -Dm755 "output/$b" "$pkgdir/system/bin/$b"
+	done
+	install -Dm644 "$_tree/system/vold/vold.rc" "$pkgdir/system/etc/init/vold.rc"
+	install -Dm644 "$_tree/system/vold/android.system.vold-service.xml" \
+		"$pkgdir/system/etc/vintf/manifest/android.system.vold-service.xml"
+}
+
+sha512sums="
+754d17644ec4da4eeffc09bd88d4d1e75dca801ecd2623f0e32b2d44183493a7c874332a94307892d958e07c769b2715a7f83809d1e20c02bdf4abfe36455e90  external-avb-01ecfc9c3df4fbe3e785185742f3313252e70a18.tar
+cc86957c0cda21c68177afdcbd6d2cea9ecef43ad9edd22423e34bb49002d9d208fd84c0f8cbcce1958158406b3fbfc736e38187751b2327694daeaf700e4951  external-e2fsprogs-347a1592a840e193b9c52674227d72c9c3cc1a69.tar
+6e4c764b1732945f9c86dea5bde1e07de91413c76848d09df0b8d3c2e41e1e918221d374429cda4988ee5741cf3d6709a60d960cb5ac5dff030f57bf36a89146  external-fec-90857deb7973c0ca24c79b9c1809fc9667f32c4f.tar
+6506f9755655926fcbcfd462c2775e90e853912e90b906ff8a55dde2bdcf71331a72282085ea6844dcaa620666274dcda23d73aa0e5b37eff07b08bcf1536d04  external-fmtlib-e3bef0ad2e9d4ea38ba3b4b2b59e0514f7025fed.tar
+21037d281fcbfd3214894fda0462fc9ab989ce341ffaacf2ebed59c3375e2b8a0f8d17f61f9edee8df81747bcb592ac6cdea3490e75067ec4aeff2bc635385a3  external-googletest-9bcfc87429e9a9e02ccf2b8424b748f05c4842a5.tar
+a06f9d2225ba56528719cf7d17b04f85e12a539e1dbaf7bf6dd30bbea4c47aecfc8cea0a9cdcb3680deb782739cf938f3ef87700a987ad8692f6e6690a728311  system-core-vold-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+45eafadaaedaf55a51f61b729c3578967035ffb275c58e71452df078b116602cb50a3c0c5aeff8de73e2798de480538c0646e40134c797c5c12a82d7953c5bb0  system-extras-378b92d7f4511cb3f23a34fecc694b9704530374.tar
+5cc3799bdb01ac5bb1390edb011afd30ad3fb60eaeb943d862e3d4647e8df1a4d493bdf8bc1b8e8119adc7cae79500fa608005015bed68002e7832eb7b3b75d2  system-fs-fs_mgr-b1dd5c6ccee0aa3019020925204ed72942a822be.tar
+72b6b0d8c6203e2c266dfc8a9aba938b1a32684c2d2babad1b67c55340efc53f32cecf57b04c22578e196e65eed6edbb3cb22fb34fdc52d6feac09458e4be43c  system-libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+ecec61037edcc08bdea82232e094163d80c08beef2747ffcf1d53299de2f1673e2d10d599eb4377598178f0cd0ef20a084b39cae3651ab95b12e759ba2935440  system-logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+f9643f49b2154c9b7cb4ddce3f8c24c66e1ff814bbc96af5380195b04741e79d56e90f067b56809e3453863abe3da77ae15c4aad517159d6b3bd717b32a93351  system-vold-98ced3cebfbd68ac216f0ed2a13e450fe237363c.tar
+671ba89d3e7441b23444abbc7a977ba680efebb885f2572f47ba3003efb57b3fb1b40fd8105cde9d3a3f72f7c306f9e509d8633893b498753a499e5dcfa1b25f  hw-if-kms-a0221f11248a924532444fc7de85d41998b9fe1e.tar
+40723b300cde9f34dc48bbe675deb34f71f8db41522ff99589c944e9c88b0fe3f2f0ca4c3915236f5a10c7c6139061472b408c36e88873b127e64216b6044f7b  libhw-gk2-d7f13275b6a210f56110b46609a2e83b2feccd99.tar
+4d8ff386e4c40eb09d1553d88edbe37cf66c68d411a3b57e9b6bb5006e04be5bed094c8b3a16aaa039fd266fb70b36edb9602c98377771c6d70840b8af5a5645  fs_mgr-no-gsi.patch
+6860f3845f596fdf5719021c9f3f8a749c69a83992c70b3922f6982752b97526f19210cf171b173d59e3469f665ccf643776fb9c4ce93a00c69b328657747ddc  vold-harmonia.patch
+f2e7c37a1a788d6ed08e337f743493f9b32adf77222e9cd0765baa0806aeca7c58b7ad06eae89efb84f05709ecc435929685f3f9cd415ed662be1da1cdf054a1  com_android_libdm.h
+1ef02419db4ac96a5f80f6496608bd153773ec52051e420beaa0ef1896beaf00513365a53e22e7dc4a301074bb676c342d311d24526d6aa290dea8df8eb626a9  prelude.meson
+c9a0fdf9f4951d38b75c9e844442200a306c4a78e135a508c44001d150b0018c6d280d3424e86aefb9c46a66e704f7b4515d32c910358d8c342e1a54a67e3af9  vold-x86_64.meson
+7e5952a138295e4b7730ec87ddce515ad6e4cce9f4555f58430f23b793fb6559160bb1b79c36e6a3bb68883049381fa716bb793f37553bd7b5c2aad938ea4400  vold-aarch64.meson
+60b1d3900b63fad5e558e5f6b05ca970366faaf5ca26f6f232765e2ce1aabf62ef90795b981cbd05b66efbbbc8086194aef622cf2b042a8a51e77146ee6fa88e  vold-extra.meson
+"

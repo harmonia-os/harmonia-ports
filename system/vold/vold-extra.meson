@@ -1,0 +1,180 @@
+# Build vold, vdc, secdiscard, vold_prepare_subdirs using the static libs above.
+vold_dir = meson.current_source_dir() / 'system/vold'
+km_sup_dir = meson.current_source_dir() / 'hardware/interfaces/security/keymint/support'
+
+vold_aidl_gen = custom_target('vold_aidl',
+  output: [
+    'IVold.cpp',
+    'IVoldListener.cpp',
+    'IVoldMountCallback.cpp',
+    'IVoldTaskListener.cpp',
+    'IncrementalFileSystemControlParcel.cpp',
+  ],
+  command: [
+    'sh', '-c',
+    'mkdir -p @OUTDIR@/aidl_src @OUTDIR@/aidl_inc && ' +
+    aidl.full_path() + ' --lang=cpp' +
+    ' -I' + vold_dir / 'binder' +
+    ' -I' + meson.current_source_dir() / 'stubs/aidl' +
+    ' -o @OUTDIR@/aidl_src -h @OUTDIR@/aidl_inc ' +
+    vold_dir / 'binder/android/os/IVold.aidl ' +
+    vold_dir / 'binder/android/os/IVoldListener.aidl ' +
+    vold_dir / 'binder/android/os/IVoldMountCallback.aidl ' +
+    vold_dir / 'binder/android/os/IVoldTaskListener.aidl ' +
+    meson.current_source_dir() / 'stubs/aidl/android/os/incremental/IncrementalFileSystemControlParcel.aidl && ' +
+    'cp @OUTDIR@/aidl_src/android/os/IVold.cpp ' +
+    '@OUTDIR@/aidl_src/android/os/IVoldListener.cpp ' +
+    '@OUTDIR@/aidl_src/android/os/IVoldMountCallback.cpp ' +
+    '@OUTDIR@/aidl_src/android/os/IVoldTaskListener.cpp ' +
+    '@OUTDIR@/aidl_src/android/os/incremental/IncrementalFileSystemControlParcel.cpp ' +
+    '@OUTDIR@/'
+  ])
+
+vold_common_incs = include_directories(
+  'system/vold',
+  'system/core/include',
+  'system/core/libcutils/include',
+  'system/core/libutils/include',
+  'system/core/libsysutils/include',
+  'system/core/libsystem/include',
+  'system/libbase/include',
+  'system/logging/liblog/include',
+  'system/logging/logwrapper/include',
+  'system/fs/fs_mgr/include',
+  'system/fs/fs_mgr/libdm/include',
+  'system/fs/fs_mgr/libfstab/include',
+  'system/fs/fs_mgr/libfs_avb/include',
+  'system/extras/ext4_utils/include',
+  'system/extras/libfscrypt/include',
+  'system/extras/libfec/include',
+  'external/avb',
+  'external/e2fsprogs/lib',
+  'external/fmtlib/include',
+  'hardware/interfaces/security/keymint/support/include',
+  'hardware/libhardware/include_all',
+  'stubs',
+)
+
+vold_cpp_args = ['-std=c++20', '-fno-rtti', '-Wno-unused-parameter', '-Wno-deprecated-declarations',
+  '-I' + meson.current_build_dir() / 'aidl_inc']
+
+libvold_binder = static_library('vold_binder',
+  vold_aidl_gen,
+  include_directories: vold_common_incs,
+  cpp_args: vold_cpp_args)
+
+libkeymint_support = static_library('keymint_support',
+  [km_sup_dir / 'authorization_set.cpp'],
+  include_directories: vold_common_incs,
+  cpp_args: vold_cpp_args)
+
+vold_core_srcs = files(
+  'system/vold/AppFuseUtil.cpp',
+  'system/vold/Benchmark.cpp',
+  'system/vold/Checkpoint.cpp',
+  'system/vold/CryptoType.cpp',
+  'system/vold/EncryptInplace.cpp',
+  'system/vold/FileDeviceUtils.cpp',
+  'system/vold/FsCrypt.cpp',
+  'system/vold/IdleMaint.cpp',
+  'system/vold/KeyBuffer.cpp',
+  'system/vold/KeyStorage.cpp',
+  'system/vold/KeyUtil.cpp',
+  'system/vold/Keystore.cpp',
+  'system/vold/Loop.cpp',
+  'system/vold/MetadataCrypt.cpp',
+  'system/vold/MoveStorage.cpp',
+  'system/vold/NetlinkHandler.cpp',
+  'system/vold/NetlinkManager.cpp',
+  'system/vold/NvmeDeviceUtils.cpp',
+  'system/vold/Process.cpp',
+  'system/vold/RandUtils.cpp',
+  'system/vold/Utils.cpp',
+  'system/vold/VoldNativeService.cpp',
+  'system/vold/VoldNativeServiceValidation.cpp',
+  'system/vold/VoldUtil.cpp',
+  'system/vold/VolumeManager.cpp',
+  'system/vold/WriteBooster.cpp',
+  'system/vold/cryptfs.cpp',
+  'system/vold/fs/Exfat.cpp',
+  'system/vold/fs/Ext4.cpp',
+  'system/vold/fs/F2fs.cpp',
+  'system/vold/fs/Iso9660.cpp',
+  'system/vold/fs/Ntfs.cpp',
+  'system/vold/fs/Vfat.cpp',
+  'system/vold/model/Disk.cpp',
+  'system/vold/model/DiskPartition.cpp',
+  'system/vold/model/EmulatedVolume.cpp',
+  'system/vold/model/ObbVolume.cpp',
+  'system/vold/model/PrivateVolume.cpp',
+  'system/vold/model/PublicVolume.cpp',
+  'system/vold/model/StubVolume.cpp',
+  'system/vold/model/VolumeBase.cpp',
+  'system/vold/model/VolumeEncryption.cpp',
+)
+
+vold_static_deps = [
+  libvold_binder,
+  libkeymint_support,
+  lib_libdm,
+  lib_libfscrypt,
+  lib_libext4_utils,
+  lib_libfs_mgr,
+  lib_libfs_avb,
+  lib_libavb,
+  lib_libfec,
+  lib_libfec_rs,
+  lib_libext2_uuid,
+  lib_liblogwrap,
+  lib_libsysutils,
+  lib_libcrypto_utils,
+  lib_libsparse,
+  lib_liblp,
+  lib_libfstab,
+]
+
+vold_shared_args = [
+  '-landroid.system.keystore2-V6-ndk',
+  '-landroid.security.maintenance-ndk',
+  '-landroid.hardware.security.keymint-V5-ndk',
+  '-landroid.hardware.security.secureclock-V1-ndk',
+  '-lf2fs_sparseblock',
+  '-lbinder',
+  '-lbinder_ndk',
+  '-lhidlbase',
+  '-lbase',
+  '-lcutils',
+  '-lutils',
+  '-llog',
+  '-lselinux',
+  '-lcrypto',
+  '-lz',
+  '-pthread',
+]
+
+vold_bin = executable('vold',
+  ['system/vold/main.cpp'] + vold_core_srcs,
+  include_directories: vold_common_incs,
+  cpp_args: vold_cpp_args,
+  link_with: vold_static_deps,
+  link_args: vold_shared_args)
+
+vdc_bin = executable('vdc',
+  ['system/vold/vdc.cpp', 'system/vold/Utils.cpp'],
+  include_directories: vold_common_incs,
+  cpp_args: vold_cpp_args,
+  link_with: [libvold_binder, lib_liblogwrap, lib_libdm, lib_libfscrypt, lib_libfs_mgr, lib_libfstab, lib_libext4_utils, lib_libavb, lib_libfs_avb, lib_liblp, lib_libsparse, lib_libcrypto_utils, lib_libfec, lib_libfec_rs, lib_libext2_uuid, lib_libsysutils],
+  link_args: vold_shared_args + ['-Wl,--gc-sections'])
+
+secdiscard_bin = executable('secdiscard',
+  ['system/vold/FileDeviceUtils.cpp', 'system/vold/secdiscard.cpp'],
+  include_directories: vold_common_incs,
+  cpp_args: vold_cpp_args,
+  link_args: ['-lbase', '-llog'])
+
+vold_prepare_subdirs_bin = executable('vold_prepare_subdirs',
+  ['system/vold/vold_prepare_subdirs.cpp', 'system/vold/Utils.cpp'],
+  include_directories: vold_common_incs,
+  cpp_args: vold_cpp_args,
+  link_with: [libvold_binder, lib_liblogwrap, lib_libdm, lib_libfscrypt, lib_libfs_mgr, lib_libfstab, lib_libext4_utils, lib_libavb, lib_libfs_avb, lib_liblp, lib_libsparse, lib_libcrypto_utils, lib_libfec, lib_libfec_rs, lib_libext2_uuid, lib_libsysutils],
+  link_args: vold_shared_args + ['-Wl,--gc-sections'])

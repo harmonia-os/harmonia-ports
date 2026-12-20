@@ -1,0 +1,56 @@
+pkgname=e2fsprogs
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="ext2/3/4 filesystem utilities (mke2fs, e2fsck, tune2fs, resize2fs, blkid)"
+url="https://github.com/LineageOS/android_external_e2fsprogs"
+arch="x86_64 aarch64"
+license="GPL-2.0-only"
+depends="libbase libcutils liblog libselinux boringssl zlib"
+makedepends="$depends"
+options="!check"
+
+_e2fsprogs=347a1592a840e193b9c52674227d72c9c3cc1a69
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_extras=378b92d7f4511cb3f23a34fecc694b9704530374
+source="
+	e2fsprogs-$_e2fsprogs.tar::git+https://github.com/LineageOS/android_external_e2fsprogs#commit=$_e2fsprogs
+	core-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=include,libcutils,libsparse
+	extras-mke2fs-$_extras.tar::git+https://github.com/LineageOS/android_system_extras#commit=$_extras&path=ext4_utils/mke2fs.conf
+	prelude.meson
+	e2fsprogs-x86_64.meson
+	e2fsprogs-aarch64.meson
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/external "$_tree"/system
+	ln -sfn "$srcdir"/e2fsprogs-$_e2fsprogs "$_tree"/external/e2fsprogs
+	ln -sfn "$srcdir"/core-$_core "$_tree"/system/core
+	cat "$srcdir"/prelude.meson "$srcdir"/e2fsprogs-$CARCH.meson > "$_tree"/meson.build
+}
+
+build() {
+	android-meson "$_tree" output
+	meson compile -C output mke2fs e2fsck tune2fs resize2fs blkid e2fsdroid
+}
+
+package() {
+	local b
+	for b in mke2fs e2fsck tune2fs resize2fs blkid e2fsdroid; do
+		install -Dm755 "output/$b" "$pkgdir/system/bin/$b"
+	done
+	ln -sf mke2fs "$pkgdir/system/bin/mkfs.ext2"
+	ln -sf mke2fs "$pkgdir/system/bin/mkfs.ext3"
+	ln -sf mke2fs "$pkgdir/system/bin/mkfs.ext4"
+	install -Dm644 "$srcdir/extras-mke2fs-$_extras/ext4_utils/mke2fs.conf" "$pkgdir/system/etc/mke2fs.conf"
+}
+
+sha512sums="
+a3cdfc9369655b0e6b758cc2a9ec88bfe129859b364e074fc60cd87476cdd6d209bfe11a434e90eb1cc742fa27ef4642763bf0eeda6e10024d765547370ebf7f  e2fsprogs-347a1592a840e193b9c52674227d72c9c3cc1a69.tar
+f20eab29c62925a8d1dd5e41f11da038f4db687bcdae7977c44f1b13ddea656dd40104813c6d5e826dcc90aae9d08be261815fbe0e2b5cdf5420c877fa7f40a0  core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+218f08cfdb2b61f17d8cbed5035d710125c828cc934a680ee93bf67b42deb851527fd5ea12cba5f59482bd8294ae12de007fcfee25b1327d180f782926fc59fd  extras-mke2fs-378b92d7f4511cb3f23a34fecc694b9704530374.tar
+8de0883b973883a1ba8730b22a2edd75767168f863c8214e9f4141e8521bae052a4f01eebf8e1f4f988204210e392c785692c4a55dd98a8a58cea2362711d783  prelude.meson
+57644de287513ac29ab53008bfe5923eb37eb5d197daa1befe05883540a203d2003cfaad14ab9e61f203867c436a623fd63a7b2d6eb1c9df87471fc6c782bbd2  e2fsprogs-x86_64.meson
+278396e5e593207f72c57f28f4263b19672fa92d297e6cb1827f5e3ac915270d9ce47789018964b9bd1a0d0142650d6e5855349bf5b46b9ec86e007a85d398c1  e2fsprogs-aarch64.meson
+"

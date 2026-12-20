@@ -1,0 +1,74 @@
+pkgname=gatekeeperd
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Android Gatekeeper daemon (AIDL HAL backend)"
+url="https://github.com/LineageOS/android_system_core"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbase libcutils liblog libutils libbinder libbinder_ndk keystore2"
+makedepends="$depends"
+options="!check"
+
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+_libhw=d7f13275b6a210f56110b46609a2e83b2feccd99
+source="
+	core-gk-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=gatekeeperd
+	libhw-gk2-$_libhw.tar::git+https://github.com/LineageOS/android_hardware_libhardware#commit=$_libhw&path=include_all/hardware/hw_auth_token.h
+	gatekeeperd-aidl-only.patch
+	gatekeeperd.rc
+	"
+builddir="$srcdir"
+
+prepare() {
+	patch -d "$srcdir/core-gk-$_core/gatekeeperd" -p1 -N --no-backup-if-mismatch \
+		< "$srcdir/gatekeeperd-aidl-only.patch"
+}
+
+build() {
+	local gk="$srcdir/core-gk-$_core/gatekeeperd"
+	local libhw="$srcdir/libhw-gk2-$_libhw"
+	local gen="$srcdir/gen"
+	mkdir -p "$gen/src" "$gen/inc"
+	"$HOST_BIN/aidl" --lang=cpp \
+		-I"$gk/binder" \
+		-o "$gen/src" -h "$gen/inc" \
+		"$gk/binder/android/service/gatekeeper/IGateKeeperService.aidl"
+
+	local srcs=(
+		"$gk/main.cpp"
+		"$gk/gatekeeperd.cpp"
+		"$gk/GateKeeperResponse.cpp"
+		"$gen/src/android/service/gatekeeper/IGateKeeperService.cpp"
+	)
+	local objs=()
+	local s
+	for s in "${srcs[@]}"; do
+		local o="$gen/$(basename "${s%.cpp}").o"
+		"$CXX" $CXXFLAGS -std=c++20 -fno-rtti \
+			-I"$gk" -I"$gk/include" -I"$gen/inc" \
+			-I"$libhw/include_all" -I"$SYSROOT/usr/include" \
+			-c "$s" -o "$o"
+		objs+=("$o")
+	done
+
+	"$CXX" -o "$srcdir/gatekeeperd" "${objs[@]}" \
+		-L"$SYSROOT/usr/lib" \
+		-landroid.hardware.gatekeeper-V1-ndk \
+		-landroid.security.authorization-ndk \
+		-landroid.system.keystore2-V6-ndk \
+		-landroid.hardware.security.keymint-V5-ndk \
+		-landroid.hardware.security.secureclock-V1-ndk \
+		-lbinder -lbinder_ndk -lbase -lutils -lcutils -llog -pthread
+}
+
+package() {
+	install -Dm755 "$srcdir/gatekeeperd" "$pkgdir/system/bin/gatekeeperd"
+	install -Dm644 "$srcdir/gatekeeperd.rc" "$pkgdir/system/etc/init/gatekeeperd.rc"
+}
+
+sha512sums="
+f839dac55489461ba50939e7972c756e0213170a1d7fc6dc652b6579bd8e03efdf383b5323624b3478952472f8f6b3df6b099fb84c1e396b2f86efede524da46  core-gk-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+40723b300cde9f34dc48bbe675deb34f71f8db41522ff99589c944e9c88b0fe3f2f0ca4c3915236f5a10c7c6139061472b408c36e88873b127e64216b6044f7b  libhw-gk2-d7f13275b6a210f56110b46609a2e83b2feccd99.tar
+0cb09ec64ba5a8ce26b342464afb31be917cccc5385e758ecad2d8980633d4f173fd2bf26b8a1d1e49deed24888b001fdf7c17bbb2cb418cd86cdc5ad43f6dd0  gatekeeperd-aidl-only.patch
+89ea97baa6d3d3e5475aaca5c28fd93ccc34c5603b73d7c9be1eb08a4f66a482737ebe740f730f65b946ec13f135d245a5046f5b19db27b6a8900ca4d21f5da7  gatekeeperd.rc
+"

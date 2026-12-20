@@ -66,6 +66,7 @@ source="
 	0005-init-Drop-AVF-and-microdroid-support.patch
 	0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch
 	0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch
+	0008-ueventd-Create-devices-when-SELinux-is-disabled.patch
 	unwinding-0001-no-dexfile.patch
 	unwinding-0002-no-rust-demangle.patch
 	apexd-no-jdk.patch
@@ -111,7 +112,7 @@ prepare() {
 	ln -sfn "$srcdir"/system-logging-$_system_logging "$_tree"/system/logging
 	ln -sfn "$srcdir"/system-tools-mkbootimg-$_system_tools_mkbootimg "$_tree"/system/tools/mkbootimg
 	ln -sfn "$srcdir"/system-unwinding-$_system_unwinding "$_tree"/system/unwinding
-	for p in 0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch 0002-init-Allow-services-when-SELinux-is-disabled.patch 0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch 0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch 0005-init-Drop-AVF-and-microdroid-support.patch 0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch 0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch; do
+	for p in 0001-init-Parse-apex-info-list-with-tinyxml2-and-drop-lmk.patch 0002-init-Allow-services-when-SELinux-is-disabled.patch 0003-init-Remove-OTA-snapshot-snapuserd-and-GSI-DSU-suppo.patch 0004-init-Read-genfs-labels-version-without-the-Rust-FFI-.patch 0005-init-Drop-AVF-and-microdroid-support.patch 0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch 0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch 0008-ueventd-Create-devices-when-SELinux-is-disabled.patch; do
 		patch -d "$srcdir"/system-core-$_system_core -p1 -N --no-backup-if-mismatch < "$srcdir"/$p
 	done
 	for p in unwinding-0001-no-dexfile.patch unwinding-0002-no-rust-demangle.patch; do
@@ -169,6 +170,7 @@ f8b30d8085eb03ccdd1da80be764169b0621ef34c06eefa1833516e0c8a14d7d7f3bd2b15012c7c0
 30400a52089b3fed0a9884ff0089bdcac69a9df25bf045c560a8ef9851d3fb2fa407d92bb88861127c38bfeff551d2cb8d36d8f7cce69bd59bdc6feced943778  0005-init-Drop-AVF-and-microdroid-support.patch
 9cceffa403728f3110257bff434fd31b38cfd4174d318b5ca55979e6b0b92c1ba6a1fdedd3da8dbb1eff881fb12961371cf9a29189c7c6493f996b9fc415fa5d  0006-libprocessgroup-Drop-duplicate-CgroupDescriptor-defi.patch
 3bf70831f0262faa5e2829832ff6bfc6714e5dbbc768755df182eb6c8aa1e149750277a2d1bd25b967fbd0a82f35bbcbdf2b2a3c76a705f5fe439bb51239ad78  0007-init-Continue-without-SELinux-when-no-policy-is-inst.patch
+fee38016157ec7972dd57d1349ae0a86229de3a8f2bbbd869c60a9b4d862cd538437c92c87b27f88e7dc45398faaf89a51499a03b7f5de880b1af9301a3d9eb7  0008-ueventd-Create-devices-when-SELinux-is-disabled.patch
 1b29b295a6caa4b93039d3ea259302a6869db0af4c70594f3f82d5bfc087f31f2c699f436a009c501c2c1545fd4bbfb185f4dbc45af8e7072ccb1fbb6e2515c6  unwinding-0001-no-dexfile.patch
 ef4214665c4de6b37f333e13c8ae7d95f72ec40824dc2a01c4e55845a1203e9cfd959775997b4997822a54ed8829fcef50ddb507773a6e22f2c57bbc2fdbdd1f  unwinding-0002-no-rust-demangle.patch
 8c2b906bc719b2ec44bf3c1bdeead0b0ac3dbda9fd2f46796728ed44f812e8a70df8179df07935db272240a06367c86b6b979a08a61f4d37cecf4afe0d06667e  apexd-no-jdk.patch

@@ -1,0 +1,12 @@
+--- a/init/devices.cpp
++++ b/init/devices.cpp
+@@ -449,7 +449,8 @@
+     mode |= (block ? S_IFBLK : S_IFCHR);
+ 
+     std::string secontext;
+-    if (!SelabelLookupFileContextBestMatch(path, links, mode, &secontext)) {
++    if (is_selinux_enabled() > 0 &&
++        !SelabelLookupFileContextBestMatch(path, links, mode, &secontext)) {
+         PLOG(ERROR) << "Device '" << path << "' not created; cannot find SELinux label";
+         return;
+     }

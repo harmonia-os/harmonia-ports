@@ -1,0 +1,245 @@
+--- a/gatekeeperd.h	2026-12-20 13:39:21.601256644 +0300
++++ b/gatekeeperd.h	2026-12-20 13:39:21.625446863 +0300
+@@ -15,11 +15,9 @@
+  */
+ 
+ #include <aidl/android/hardware/gatekeeper/IGatekeeper.h>
+-#include <android/hardware/gatekeeper/1.0/IGatekeeper.h>
+ #include <android/service/gatekeeper/BnGateKeeperService.h>
+ #include <gatekeeper/GateKeeperResponse.h>
+ 
+-using ::android::hardware::gatekeeper::V1_0::IGatekeeper;
+ using AidlIGatekeeper = ::aidl::android::hardware::gatekeeper::IGatekeeper;
+ using ::android::binder::Status;
+ using ::android::service::gatekeeper::BnGateKeeperService;
+@@ -74,8 +72,6 @@
+   private:
+     // AIDL gatekeeper service.
+     std::shared_ptr<AidlIGatekeeper> aidl_hw_device;
+-    // HIDL gatekeeper service.
+-    sp<IGatekeeper> hw_device;
+ 
+     bool clear_state_if_needed_done;
+     bool is_running_gsi;
+--- a/gatekeeperd.cpp	2026-12-20 13:39:21.601355108 +0300
++++ b/gatekeeperd.cpp	2026-12-20 13:39:21.626012178 +0300
+@@ -30,20 +30,14 @@
+ #include <binder/IPCThreadState.h>
+ #include <binder/IServiceManager.h>
+ #include <binder/PermissionCache.h>
+-#include <gatekeeper/password_handle.h>  // for password_handle_t
+ #include <hardware/hw_auth_token.h>
+-#include <libgsi/libgsi.h>
+ #include <log/log.h>
+ #include <utils/String16.h>
+ 
+ #include <aidl/android/hardware/security/keymint/HardwareAuthToken.h>
+ #include <aidl/android/security/authorization/IKeystoreAuthorization.h>
+-#include <hidl/HidlSupport.h>
+ 
+ using android::sp;
+-using android::hardware::Return;
+-using android::hardware::gatekeeper::V1_0::GatekeeperResponse;
+-using android::hardware::gatekeeper::V1_0::GatekeeperStatusCode;
+ 
+ using AidlGatekeeperEnrollResp = aidl::android::hardware::gatekeeper::GatekeeperEnrollResponse;
+ using AidlGatekeeperVerifyResp = aidl::android::hardware::gatekeeper::GatekeeperVerifyResponse;
+@@ -113,16 +107,13 @@
+ 
+ GateKeeperProxy::GateKeeperProxy() {
+     clear_state_if_needed_done = false;
+-    if (AServiceManager_isDeclared(gatekeeperServiceName)) {
+-        ::ndk::SpAIBinder ks2Binder(AServiceManager_waitForService(gatekeeperServiceName));
+-        aidl_hw_device = AidlIGatekeeper::fromBinder(ks2Binder);
++    AIBinder* raw = AServiceManager_checkService(gatekeeperServiceName);
++    if (raw) {
++        aidl_hw_device = AidlIGatekeeper::fromBinder(::ndk::SpAIBinder(raw));
+     }
+-    if (!aidl_hw_device) {
+-        hw_device = IGatekeeper::getService();
+-    }
+-    is_running_gsi = android::base::GetBoolProperty(android::gsi::kGsiBootedProp, false);
++    is_running_gsi = false;
+ 
+-    if (!aidl_hw_device && !hw_device) {
++    if (!aidl_hw_device) {
+         LOG(ERROR) << "Could not find Gatekeeper device, which makes me very sad.";
+     }
+ }
+@@ -148,8 +139,6 @@
+         ALOGI("cold boot: clearing state");
+         if (aidl_hw_device) {
+             aidl_hw_device->deleteAllUsers();
+-        } else if (hw_device) {
+-            hw_device->deleteAllUsers([](const GatekeeperResponse&) {});
+         }
+     }
+ 
+@@ -204,7 +193,7 @@
+         return Status::fromExceptionCode(Status::EX_ILLEGAL_ARGUMENT);
+     }
+ 
+-    if ((aidl_hw_device == nullptr) && (hw_device == nullptr)) {
++    if (aidl_hw_device == nullptr) {
+         return Status::fromExceptionCode(Status::EX_ILLEGAL_STATE);
+     }
+ 
+@@ -237,31 +226,18 @@
+     // need a desired password to enroll
+     if (desiredPassword.size() == 0) return GK_ERROR;
+ 
+-    if (!aidl_hw_device && !hw_device) {
++    if (!aidl_hw_device) {
+         LOG(ERROR) << "has no HAL to talk to";
+         return GK_ERROR;
+     }
+ 
+-    android::hardware::hidl_vec<uint8_t> curPwdHandle;
+-    android::hardware::hidl_vec<uint8_t> curPwd;
+-
++    std::vector<uint8_t> curPwdHandle;
++    std::vector<uint8_t> curPwd;
+     if (currentPasswordHandle && currentPassword) {
+-        if (hw_device) {
+-            // Hidl Implementations expects passwordHandle to be in
+-            // gatekeeper::password_handle_t format.
+-            if (currentPasswordHandle->size() != sizeof(gatekeeper::password_handle_t)) {
+-                LOG(INFO) << "Password handle has wrong length";
+-                return GK_ERROR;
+-            }
+-        }
+-        curPwdHandle.setToExternal(const_cast<uint8_t*>(currentPasswordHandle->data()),
+-                                   currentPasswordHandle->size());
+-        curPwd.setToExternal(const_cast<uint8_t*>(currentPassword->data()),
+-                             currentPassword->size());
++        curPwdHandle = *currentPasswordHandle;
++        curPwd = *currentPassword;
+     }
+-
+-    android::hardware::hidl_vec<uint8_t> newPwd;
+-    newPwd.setToExternal(const_cast<uint8_t*>(desiredPassword.data()), desiredPassword.size());
++    std::vector<uint8_t> newPwd = desiredPassword;
+ 
+     uint32_t hw_userId = 0;
+     Status result = adjust_userId(userId, &hw_userId);
+@@ -286,36 +262,6 @@
+         } else {
+             *gkResponse = GKResponse::error();
+         }
+-    } else if (hw_device) {
+-        // HIDL gatekeeper service
+-        Return<void> hwRes = hw_device->enroll(
+-                hw_userId, curPwdHandle, curPwd, newPwd,
+-                [&gkResponse](const GatekeeperResponse& rsp) {
+-                    if (rsp.code >= GatekeeperStatusCode::STATUS_OK) {
+-                        *gkResponse = GKResponse::ok({rsp.data.begin(), rsp.data.end()});
+-                    } else if (rsp.code == GatekeeperStatusCode::ERROR_RETRY_TIMEOUT &&
+-                               rsp.timeout > 0) {
+-                        *gkResponse = GKResponse::retry(rsp.timeout);
+-                    } else {
+-                        *gkResponse = GKResponse::error();
+-                    }
+-                });
+-        if (!hwRes.isOk()) {
+-            LOG(ERROR) << "enroll transaction failed";
+-            return GK_ERROR;
+-        }
+-        if (gkResponse->response_code() == GKResponseCode::OK) {
+-            if (gkResponse->payload().size() != sizeof(gatekeeper::password_handle_t)) {
+-                LOG(ERROR) << "HAL returned password handle of invalid length "
+-                           << gkResponse->payload().size();
+-                return GK_ERROR;
+-            }
+-
+-            const gatekeeper::password_handle_t* handle =
+-                    reinterpret_cast<const gatekeeper::password_handle_t*>(
+-                            gkResponse->payload().data());
+-            secureUserId = handle->user_id;
+-        }
+     }
+ 
+     if (gkResponse->response_code() == GKResponseCode::OK && !gkResponse->should_reenroll()) {
+@@ -354,31 +300,19 @@
+     // can't verify if we're missing either param
+     if (enrolledPasswordHandle.size() == 0 || providedPassword.size() == 0) return GK_ERROR;
+ 
+-    if (!aidl_hw_device && !hw_device) {
++    if (!aidl_hw_device) {
+         LOG(ERROR) << "has no HAL to talk to";
+         return GK_ERROR;
+     }
+ 
+-    if (hw_device) {
+-        // Hidl Implementations expects passwordHandle to be in gatekeeper::password_handle_t
+-        if (enrolledPasswordHandle.size() != sizeof(gatekeeper::password_handle_t)) {
+-            LOG(INFO) << "Password handle has wrong length";
+-            return GK_ERROR;
+-        }
+-    }
+-
+     uint32_t hw_userId = 0;
+     Status result = adjust_userId(userId, &hw_userId);
+     if (!result.isOk()) {
+         return result;
+     }
+ 
+-    android::hardware::hidl_vec<uint8_t> curPwdHandle;
+-    curPwdHandle.setToExternal(const_cast<uint8_t*>(enrolledPasswordHandle.data()),
+-                               enrolledPasswordHandle.size());
+-    android::hardware::hidl_vec<uint8_t> enteredPwd;
+-    enteredPwd.setToExternal(const_cast<uint8_t*>(providedPassword.data()),
+-                             providedPassword.size());
++    std::vector<uint8_t> curPwdHandle = enrolledPasswordHandle;
++    std::vector<uint8_t> enteredPwd = providedPassword;
+ 
+     uint64_t secureUserId = 0;
+     if (aidl_hw_device) {
+@@ -400,30 +334,6 @@
+         } else {
+             *gkResponse = GKResponse::error();
+         }
+-    } else if (hw_device) {
+-        // HIDL gatekeeper service
+-        Return<void> hwRes = hw_device->verify(
+-                hw_userId, challenge, curPwdHandle, enteredPwd,
+-                [&gkResponse](const GatekeeperResponse& rsp) {
+-                    if (rsp.code >= GatekeeperStatusCode::STATUS_OK) {
+-                        *gkResponse = GKResponse::ok(
+-                                {rsp.data.begin(), rsp.data.end()},
+-                                rsp.code == GatekeeperStatusCode::STATUS_REENROLL /* reenroll */);
+-                    } else if (rsp.code == GatekeeperStatusCode::ERROR_RETRY_TIMEOUT) {
+-                        *gkResponse = GKResponse::retry(rsp.timeout);
+-                    } else {
+-                        *gkResponse = GKResponse::error();
+-                    }
+-                });
+-
+-        if (!hwRes.isOk()) {
+-            LOG(ERROR) << "verify transaction failed";
+-            return GK_ERROR;
+-        }
+-        const gatekeeper::password_handle_t* handle =
+-                reinterpret_cast<const gatekeeper::password_handle_t*>(
+-                        enrolledPasswordHandle.data());
+-        secureUserId = handle->user_id;
+     }
+ 
+     if (gkResponse->response_code() == GKResponseCode::OK) {
+@@ -490,8 +400,6 @@
+ 
+     if (aidl_hw_device) {
+         aidl_hw_device->deleteUser(hw_userId);
+-    } else if (hw_device) {
+-        hw_device->deleteUser(hw_userId, [](const GatekeeperResponse&) {});
+     }
+     return Status::ok();
+ }
+@@ -517,7 +425,7 @@
+         return PERMISSION_DENIED;
+     }
+ 
+-    if (aidl_hw_device == nullptr && hw_device == nullptr) {
++    if (aidl_hw_device == nullptr) {
+         const char* result = "Device not available";
+         write(fd, result, strlen(result) + 1);
+     } else {

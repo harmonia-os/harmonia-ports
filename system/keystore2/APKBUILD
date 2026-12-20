@@ -1,0 +1,137 @@
+pkgname=keystore2
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="Harmonia lean C++ keystore2 daemon and official KeyMint/Keystore2 NDK AIDL libs"
+url="https://android.googlesource.com/platform/system/security"
+arch="x86_64 aarch64"
+license="Apache-2.0"
+depends="libbase libcutils liblog libbinder_ndk"
+makedepends="$depends"
+options="!check"
+
+_hw_if=a0221f11248a924532444fc7de85d41998b9fe1e
+_sys_hw_if=9c3469aa3d4aeec5b2bc8e8ae8fdb4437dab4edb
+_security=cbb2ef1617a94d6cdf2dc2ccb7a545575dbb20cb
+source="
+	hw-if-sec-$_hw_if.tar::git+https://github.com/LineageOS/android_hardware_interfaces#commit=$_hw_if&path=security/keymint/aidl,security/secureclock/aidl,security/sharedsecret/aidl,gatekeeper/aidl
+	sys-hw-if-ks2-$_sys_hw_if.tar::git+https://android.googlesource.com/platform/system/hardware/interfaces#commit=$_sys_hw_if&path=keystore2/aidl
+	sys-sec-ks2-$_security.tar::git+https://android.googlesource.com/platform/system/security#commit=$_security&path=keystore2/aidl,keystore2/android.system.keystore2-service.xml
+	keystore2.cpp
+	keystore2.rc
+	"
+builddir="$srcdir"
+
+_gen_aidl_lib() {
+	local name="$1" pkg_path="$2" extra_flags="$3" inc_args="$4"
+	local gen="$srcdir/gen"
+	local out_src="$gen/src/$name"
+	local out_inc="$gen/inc"
+	mkdir -p "$out_src" "$out_inc"
+	# shellcheck disable=SC2086
+	"$HOST_BIN/aidl" --lang=ndk --structured $extra_flags $inc_args \
+		-o "$out_src" -h "$out_inc" $pkg_path/*.aidl
+	local objs=()
+	local cpp
+	for cpp in $(find "$out_src" -name '*.cpp' | sort); do
+		local obj="${cpp%.cpp}.o"
+		"$CXX" $CXXFLAGS -std=c++20 -D__ANDROID_API__=37 \
+			-I"$out_inc" -I"$SYSROOT/usr/include" \
+			-c "$cpp" -o "$obj"
+		objs+=("$obj")
+	done
+	local link_libs="$5"
+	# shellcheck disable=SC2086
+	"$CXX" -shared -Wl,-soname,"lib${name}.so" -o "$srcdir/out/lib${name}.so" \
+		"${objs[@]}" -L"$srcdir/out" -L"$SYSROOT/usr/lib" $link_libs -lbinder_ndk -llog
+}
+
+build() {
+	local hw="$srcdir/hw-if-sec-$_hw_if"
+	local syshw="$srcdir/sys-hw-if-ks2-$_sys_hw_if"
+	local sec="$srcdir/sys-sec-ks2-$_security"
+	local sc="$hw/security/secureclock/aidl"
+	local ss="$hw/security/sharedsecret/aidl"
+	local km="$hw/security/keymint/aidl"
+	local gk="$hw/gatekeeper/aidl"
+	local ks2="$syshw/keystore2/aidl"
+	local ks2a="$sec/keystore2/aidl"
+
+	local h_sc h_ss h_km h_gk h_ks2
+	h_sc="$(cat "$sc/aidl_api/android.hardware.security.secureclock/1/.hash")"
+	h_ss="$(cat "$ss/aidl_api/android.hardware.security.sharedsecret/1/.hash")"
+	h_km="$(cat "$km/aidl_api/android.hardware.security.keymint/5/.hash")"
+	h_gk="$(cat "$gk/aidl_api/android.hardware.gatekeeper/1/.hash")"
+	h_ks2="$(cat "$ks2/aidl_api/android.system.keystore2/6/.hash")"
+
+	mkdir -p "$srcdir/out"
+
+	_gen_aidl_lib android.hardware.security.secureclock-V1-ndk \
+		"$sc/android/hardware/security/secureclock" \
+		"--stability=vintf --version=1 --hash=$h_sc" \
+		"-I$sc" ""
+
+	_gen_aidl_lib android.hardware.security.sharedsecret-V1-ndk \
+		"$ss/android/hardware/security/sharedsecret" \
+		"--stability=vintf --version=1 --hash=$h_ss" \
+		"-I$ss" ""
+
+	_gen_aidl_lib android.hardware.security.keymint-V5-ndk \
+		"$km/android/hardware/security/keymint" \
+		"--stability=vintf --version=5 --hash=$h_km" \
+		"-I$km -I$sc" \
+		"-landroid.hardware.security.secureclock-V1-ndk"
+
+	_gen_aidl_lib android.hardware.gatekeeper-V1-ndk \
+		"$gk/android/hardware/gatekeeper" \
+		"--stability=vintf --version=1 --hash=$h_gk" \
+		"-I$gk -I$km -I$sc" \
+		"-landroid.hardware.security.keymint-V5-ndk -landroid.hardware.security.secureclock-V1-ndk"
+
+	_gen_aidl_lib android.system.keystore2-V6-ndk \
+		"$ks2/android/system/keystore2" \
+		"--stability=vintf --version=6 --hash=$h_ks2" \
+		"-I$ks2 -I$km -I$sc" \
+		"-landroid.hardware.security.keymint-V5-ndk -landroid.hardware.security.secureclock-V1-ndk"
+
+	_gen_aidl_lib android.security.maintenance-ndk \
+		"$ks2a/android/security/maintenance" \
+		"" \
+		"-I$ks2a -I$ks2 -I$km -I$sc" \
+		"-landroid.system.keystore2-V6-ndk -landroid.hardware.security.keymint-V5-ndk -landroid.hardware.security.secureclock-V1-ndk"
+
+	_gen_aidl_lib android.security.authorization-ndk \
+		"$ks2a/android/security/authorization" \
+		"" \
+		"-I$ks2a -I$ks2 -I$km -I$sc" \
+		"-landroid.system.keystore2-V6-ndk -landroid.hardware.security.keymint-V5-ndk -landroid.hardware.security.secureclock-V1-ndk"
+
+	"$CXX" $CXXFLAGS -std=c++20 -D__ANDROID_API__=37 \
+		-I"$srcdir/gen/inc" -I"$SYSROOT/usr/include" \
+		-o "$srcdir/out/keystore2" "$srcdir/keystore2.cpp" \
+		-L"$srcdir/out" -L"$SYSROOT/usr/lib" \
+		-landroid.security.maintenance-ndk \
+		-landroid.security.authorization-ndk \
+		-landroid.system.keystore2-V6-ndk \
+		-landroid.hardware.security.sharedsecret-V1-ndk \
+		-landroid.hardware.security.keymint-V5-ndk \
+		-landroid.hardware.security.secureclock-V1-ndk \
+		-lbinder_ndk -llog -pthread
+}
+
+package() {
+	install -Dm755 "$srcdir/out/keystore2" "$pkgdir/system/bin/keystore2"
+	install -Dm644 "$srcdir/keystore2.rc" "$pkgdir/system/etc/init/keystore2.rc"
+	install -Dm644 "$srcdir/sys-sec-ks2-$_security/keystore2/android.system.keystore2-service.xml" \
+		"$pkgdir/system/etc/vintf/manifest/android.system.keystore2-service.xml"
+	mkdir -p "$pkgdir/usr/lib" "$pkgdir/usr/include"
+	cp -a "$srcdir/out"/libandroid.*.so "$pkgdir/usr/lib/"
+	cp -a "$srcdir/gen/inc/aidl" "$pkgdir/usr/include/"
+}
+
+sha512sums="
+d8b81274327e14340b6ae43c0a316a31e564bb380178d0ef4cb671719f595a6be1caa7fc4b063dac54ba513031a6552cb623fc0ff9797be3c8e3609e5fd66c49  hw-if-sec-a0221f11248a924532444fc7de85d41998b9fe1e.tar
+e7ffc289be71464272ac48915a846d1c6924cb1f4ed833aab051876baf6fd9e44298be2a49862a279a587dc3e5d181804935497611e32e51faf29d600b18e31a  sys-hw-if-ks2-9c3469aa3d4aeec5b2bc8e8ae8fdb4437dab4edb.tar
+b29e1402ec08afe96a664cc37a82caaf46b1e1bfcd2119957339f89f4a0b49e73bb88757badcecc29be4b363b063fff346725665e517ac082676fd0b79d0fc78  sys-sec-ks2-cbb2ef1617a94d6cdf2dc2ccb7a545575dbb20cb.tar
+cc9ced3f3c3aece9101e3874f82bc1d18e6c81b487dfc1b199f883b47e7497ed73ab5c65b9a62f8a5c89e583fd2c6251bcd630fafa365473fe0c5c67e5a68af5  keystore2.cpp
+c4cc9fff8726f0fe711e1e4ef77b8f5b8ec2d4ebfd18907cfe90aea37fbd0e9379a5e98c4daec654dc3d38afe5082a49f233d1250a5b4cc79f2699bcd56e2651  keystore2.rc
+"
