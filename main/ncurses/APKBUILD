@@ -21,6 +21,7 @@ build() {
 		--with-shared \
 		--without-normal \
 		--without-debug \
+		--disable-stripping \
 		--without-ada \
 		--without-cxx-binding \
 		--without-manpages \
