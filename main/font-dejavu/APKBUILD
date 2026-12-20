@@ -1,0 +1,28 @@
+pkgname=font-dejavu
+pkgver=2.37
+pkgrel=0
+pkgdesc="DejaVu TrueType fonts"
+url="https://dejavu-fonts.github.io/"
+arch="x86_64 aarch64"
+license="custom"
+options="!check !strip"
+source="https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-$pkgver.tar.bz2"
+builddir="$srcdir/dejavu-fonts-ttf-$pkgver"
+
+package() {
+	mkdir -p "$pkgdir/usr/share/fonts/dejavu"
+	install -m644 ttf/DejaVuSans.ttf ttf/DejaVuSans-Bold.ttf \
+		ttf/DejaVuSansMono.ttf ttf/DejaVuSansMono-Bold.ttf \
+		"$pkgdir/usr/share/fonts/dejavu/"
+	mkdir -p "$pkgdir/etc/fonts/conf.d"
+	for f in fontconfig/20-unhint-small-dejavu-sans.conf \
+		fontconfig/20-unhint-small-dejavu-sans-mono.conf \
+		fontconfig/57-dejavu-sans.conf \
+		fontconfig/57-dejavu-sans-mono.conf; do
+		[ -f "$f" ] && install -m644 "$f" "$pkgdir/etc/fonts/conf.d/"
+	done
+}
+
+sha512sums="
+bafa39321021097432777f0825d700190c23f917d754a4504722cd8946716c22c083836294dab7f3ae7cf20af63c4d0944f3423bf4aa25dbca562d1f30e00654  dejavu-fonts-ttf-2.37.tar.bz2
+"
