@@ -62,9 +62,25 @@ rm -rf "$ROOT/var/cache/apk"
 # the board builds, keeping ownership in fs_config files as Android's
 # fs_config tool would write them.
 PARTS="system"
-for p in system_ext product; do
+for p in system_ext product vendor odm; do
 	[ "$(misc building_${p}_image)" != true ] || { PARTS="$PARTS $p"; mkdir -p "$ROOT/$p"; }
 done
+# Merge optional vendor VINTF manifest fragments into /vendor/etc/vintf/manifest.xml
+if [ -d "$ROOT/vendor/etc/vintf/manifest.d" ] && [ -f "$ROOT/vendor/etc/vintf/manifest.xml" ]; then
+	python3 - "$ROOT/vendor/etc/vintf/manifest.xml" "$ROOT/vendor/etc/vintf/manifest.d" <<'PYEOF'
+import sys, xml.etree.ElementTree as ET
+from pathlib import Path
+base = Path(sys.argv[1])
+frag_dir = Path(sys.argv[2])
+tree = ET.parse(base)
+root = tree.getroot()
+for frag in sorted(frag_dir.glob("*.xml")):
+    ft = ET.parse(frag).getroot()
+    for child in list(ft):
+        root.append(child)
+tree.write(base, encoding="utf-8", xml_declaration=True)
+PYEOF
+fi
 bash -euo pipefail -c '
 root="$1" tf="$2"; shift 2
 cd "$root"
@@ -76,7 +92,7 @@ for p; do
 	if [ "$p" = system ]; then
 		find system -printf "%p %U %G %#m\n" | sort > "$tf/META/filesystem_config.txt"
 	else
-		find "$p" -printf "%P %U %G %#m\n" | sort > "$tf/META/${p}_filesystem_config.txt"
+		{ printf " 0 0 0755\n"; find "$p" -printf "%p %U %G %#m\n" | sort; } > "$tf/META/${p}_filesystem_config.txt"
 	fi
 	mkdir -p "$tf/${p^^}"
 	cp -a "$p/." "$tf/${p^^}/"
@@ -108,20 +124,40 @@ EOF
 if ! grep -q '^system_reserved_size=' "$TF/META/misc_info.txt"; then
 	echo "system_reserved_size=33554432" >> "$TF/META/misc_info.txt"
 fi
+if [ "$(misc building_vendor_image)" = true ] && ! grep -q '^vendor_reserved_size=' "$TF/META/misc_info.txt"; then
+	echo "vendor_reserved_size=16777216" >> "$TF/META/misc_info.txt"
+fi
+if [ "$(misc building_odm_image)" = true ] && ! grep -q '^odm_reserved_size=' "$TF/META/misc_info.txt"; then
+	echo "odm_reserved_size=4194304" >> "$TF/META/misc_info.txt"
+fi
 
 if [ -f "$ROOT/system/etc/selinux/plat_file_contexts" ]; then
 	echo ">>> compiling file_contexts.bin"
-	"$HOST_BIN/sefcontext_compile" -o "$TF/META/file_contexts.bin" \
-		"$ROOT/system/etc/selinux/plat_file_contexts"
+	FC_SRC="$WORK/merged_file_contexts"
+	cat "$ROOT/system/etc/selinux/plat_file_contexts" > "$FC_SRC"
+	for extra_fc in \
+		"$ROOT/vendor/etc/selinux/vendor_file_contexts" \
+		"$ROOT/odm/etc/selinux/odm_file_contexts"; do
+		if [ -f "$extra_fc" ]; then
+			printf '\n' >> "$FC_SRC"
+			cat "$extra_fc" >> "$FC_SRC"
+		fi
+	done
+	"$HOST_BIN/sefcontext_compile" -o "$TF/META/file_contexts.bin" "$FC_SRC"
 	echo "selinux_fc=$TF/META/file_contexts.bin" >> "$TF/META/misc_info.txt"
 	for p in $PARTS; do
 		echo "${p}_selinux_fc=$TF/META/file_contexts.bin" >> "$TF/META/misc_info.txt"
 	done
 fi
 
-# Stock images from proprietary-firmware.txt go in as they are.
+# Stock images from proprietary-firmware.txt go in as they are,
+# unless that partition is being built from packages (building_<p>_image=true).
 if [ -f "$DEV_DIR/proprietary-firmware.txt" ]; then
 	for img in $(sed -e 's/#.*//' -e 's/;.*//' -e '/^[[:space:]]*$/d' "$DEV_DIR/proprietary-firmware.txt"); do
+		part_name="${img%.img}"
+		if [ "$(misc building_${part_name}_image)" = true ]; then
+			continue
+		fi
 		[ -f "$VENDOR_DIR/radio/$img" ] || {
 			echo "missing $img: run $DEV_DIR/extract-files.py <stock firmware>" >&2
 			exit 1
