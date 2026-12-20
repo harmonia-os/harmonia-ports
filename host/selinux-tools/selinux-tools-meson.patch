@@ -1,0 +1,20 @@
+--- meson.build
++++ meson.build
+@@ -59,7 +59,7 @@
+     'external/selinux/libsepol/cil/src/cil_deny.c',
+     'external/selinux/libsepol/cil/src/cil_find.c',
+     'external/selinux/libsepol/cil/src/cil_fqn.c',
+-    'external/selinux/libsepol/cil/src/cil_lexer.l',
++    'cil_lexer.c',
+     'external/selinux/libsepol/cil/src/cil_list.c',
+     'external/selinux/libsepol/cil/src/cil_log.c',
+     'external/selinux/libsepol/cil/src/cil_mem.c',
+@@ -753,6 +753,8 @@
+     'system/core/libcutils/include',
+     'system/logging/liblog/include',
+     'system/logging/liblog',
++    'system/core/libutils/include',
++    'system/core/libsystem/include',
+   ]),
+   link_whole: [],
+   pic: true)

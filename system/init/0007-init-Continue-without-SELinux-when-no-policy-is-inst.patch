@@ -5,25 +5,35 @@ Subject: [PATCH] init: Continue without SELinux when no policy is installed
 
 Change-Id: Ie7585a4fdd364df983078a72e87cf9f85efa838b
 ---
- init/selinux.cpp | 15 +++++++++++++++
- 1 file changed, 15 insertions(+)
+ init/selinux.cpp | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
 
 diff --git a/init/selinux.cpp b/init/selinux.cpp
 index 510fec294..efb3f359d 100644
 --- a/init/selinux.cpp
 +++ b/init/selinux.cpp
-@@ -736,6 +736,10 @@ bool EarlySetupOverlays() {
+@@ -192,7 +192,8 @@ bool GetVendorMappingVersion(std::string* plat_vers) {
+ constexpr const char plat_policy_cil_file[] = "/system/etc/selinux/plat_sepolicy.cil";
+ 
+ bool IsSplitPolicyDevice() {
+-    return access(plat_policy_cil_file, R_OK) != -1;
++    return access(plat_policy_cil_file, R_OK) != -1 &&
++           access("/vendor/etc/selinux/vendor_sepolicy.cil", R_OK) != -1;
+ }
+ 
+ std::optional<const char*> GetUserdebugPlatformPolicyFile() {
+@@ -736,6 +737,10 @@ bool EarlySetupOverlays() {
  void SetupOverlays() {}
  #endif
  
 +static bool HasSelinuxPolicy() {
-+    return access("/system/etc/selinux/plat_sepolicy.cil", F_OK) == 0;
++    return IsSplitPolicyDevice() || access("/sepolicy", R_OK) == 0;
 +}
 +
  int SetupSelinux(char** argv) {
      SetStdioToDevNull(argv);
      InitKernelLogging(argv);
-@@ -751,6 +755,17 @@ int SetupSelinux(char** argv) {
+@@ -751,6 +756,17 @@ int SetupSelinux(char** argv) {
      // Test to see if we should use overlays, and if so remount tmpfs before selinux will block
      bool use_overlays = EarlySetupOverlays();
  

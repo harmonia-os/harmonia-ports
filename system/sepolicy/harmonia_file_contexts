@@ -1,0 +1,19 @@
+# Harmonia OS rootfs file contexts
+/usr(/.*)?                       u:object_r:system_file:s0
+/usr/lib(/.*)?                   u:object_r:system_lib_file:s0
+/usr/bin/linker64                u:object_r:system_linker_exec:s0
+/usr/bin/servicemanager          u:object_r:servicemanager_exec:s0
+/usr/bin/hwservicemanager        u:object_r:hwservicemanager_exec:s0
+/usr/bin/vndservicemanager       u:object_r:harmonia_vndservicemanager_exec:s0
+/etc/cgroups\.json               u:object_r:system_file:s0
+/etc/task_profiles\.json         u:object_r:system_file:s0
+/etc/apk(/.*)?                   u:object_r:system_file:s0
+/etc/init(/.*)?                  u:object_r:system_file:s0
+/etc/vintf(/.*)?                 u:object_r:system_file:s0
+/root(/.*)?                      u:object_r:rootfs:s0
+/var(/.*)?                       u:object_r:system_file:s0
+/boot(/.*)?                      u:object_r:rootfs:s0
+/run(/.*)?                       u:object_r:tmpfs:s0
+/tmp(/.*)?                       u:object_r:tmpfs:s0
+/system/bin/secilc               u:object_r:system_file:s0
+/system/bin/cf-smoketest         u:object_r:harmonia_smoketest_exec:s0

@@ -1,0 +1,48 @@
+pkgname=secilc
+pkgver=17.0.0
+pkgrel=0
+pkgdesc="SELinux CIL compiler for on-device split policy compilation"
+url="https://github.com/LineageOS/android_external_selinux"
+arch="x86_64 aarch64"
+license="BSD-2-Clause"
+depends=""
+makedepends=""
+options="!check"
+_selinux=fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4
+source="
+	selinux-$_selinux.tar::git+https://github.com/LineageOS/android_external_selinux#commit=$_selinux
+	"
+builddir="$srcdir/selinux-$_selinux"
+
+prepare() {
+	mkdir -p "$srcdir/gen"
+	flex -o "$srcdir/gen/cil_lexer.c" "$builddir/libsepol/cil/src/cil_lexer.l"
+}
+
+build() {
+	local out="$srcdir/out"
+	local libsepol="$builddir/libsepol"
+	mkdir -p "$out"
+
+	local flags="-O2 -fPIC -D_GNU_SOURCE -DANDROID -DNDEBUG -DHAVE_REALLOCARRAY -Wno-error -Wno-unused -Wno-sign-compare -Wno-shadow"
+	local incs="-I$libsepol/include -I$libsepol/cil/include -I$libsepol/src -I$libsepol/cil/src -I$libsepol"
+
+	local objs=""
+	local src obj
+	for src in "$libsepol"/src/*.c "$libsepol"/cil/src/*.c "$srcdir/gen/cil_lexer.c"; do
+		obj="$out/$(basename "${src%.c}").o"
+		$CC $flags $incs -c "$src" -o "$obj"
+		objs="$objs $obj"
+	done
+
+	$AR rcs "$out/libsepol.a" $objs
+	$CC $flags $incs -o "$out/secilc" "$builddir/secilc/secilc.c" "$out/libsepol.a" -lpthread
+}
+
+package() {
+	install -Dm755 "$srcdir/out/secilc" "$pkgdir/system/bin/secilc"
+}
+
+sha512sums="
+3d069d7c74a024e050c81a7116f3fdc6c3f551c32d3e61fbdfb1effb831fe63ac282b228be0a4b6a2934ec9ad04c760231ef350bef267a6f92272b0aceb667a9  selinux-fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4.tar
+"

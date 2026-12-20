@@ -1,0 +1,72 @@
+pkgname=selinux-tools
+pkgver=17.0.0
+_selinux=fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4
+_pcre=0198d28487954eb6dff5e2d086b3a635a4aa6e26
+_sepolicy=50f04a0f2c10954c74fb4df1947db338332430d8
+_logging=336e1707c8258adf1f1c5c5511218b533f3a22e8
+_libbase=fef4173e19d97cd4b4fc09a06bccbf800d0d3937
+_core=65d661b1a536701e8b118be4e9728d7b5ca727c9
+source="
+	selinux-$_selinux.tar::git+https://github.com/LineageOS/android_external_selinux#commit=$_selinux
+	pcre-$_pcre.tar::git+https://android.googlesource.com/platform/external/pcre#commit=$_pcre
+	sepolicy-tools-$_sepolicy.tar::git+https://github.com/LineageOS/android_system_sepolicy#commit=$_sepolicy&path=tools
+	logging-$_logging.tar::git+https://github.com/LineageOS/android_system_logging#commit=$_logging&path=liblog
+	libbase-$_libbase.tar::git+https://android.googlesource.com/platform/system/libbase#commit=$_libbase
+	core-$_core.tar::git+https://github.com/LineageOS/android_system_core#commit=$_core&path=include,libcutils,libcrypto_utils,libsparse,libsystem,libutils,mkbootfs
+	prelude.meson
+	selinux-tools.meson
+	selinux-tools-meson.patch
+	"
+builddir="$srcdir"
+_tree="$srcdir/tree"
+
+prepare() {
+	mkdir -p "$_tree"/external "$_tree"/system
+	ln -sfn "$srcdir"/selinux-$_selinux "$_tree"/external/selinux
+	ln -sfn "$srcdir"/pcre-$_pcre "$_tree"/external/pcre
+	ln -sfn "$srcdir"/sepolicy-tools-$_sepolicy "$_tree"/system/sepolicy
+	ln -sfn "$srcdir"/logging-$_logging "$_tree"/system/logging
+	ln -sfn "$srcdir"/libbase-$_libbase "$_tree"/system/libbase
+	ln -sfn "$srcdir"/core-$_core "$_tree"/system/core
+	cat "$srcdir"/prelude.meson "$srcdir"/selinux-tools.meson > "$_tree"/meson.build
+	flex -o "$_tree/cil_lexer.c" "$_tree/external/selinux/libsepol/cil/src/cil_lexer.l"
+	patch -p0 -d "$_tree" < "$srcdir/selinux-tools-meson.patch"
+}
+
+build() {
+	host-meson "$_tree" output
+	meson compile -C output
+
+	local cp="$_tree/external/selinux/checkpolicy"
+	local gen="$srcdir/cp_gen"
+	mkdir -p "$gen"
+	bison -d -y -o "$gen/policy_parse.c" "$cp/policy_parse.y"
+	ln -sf policy_parse.h "$gen/y.tab.h"
+	flex -o "$gen/policy_scan.c" "$cp/policy_scan.l"
+	cc -O2 -D_GNU_SOURCE -DHAVE_REALLOCARRAY \
+		-I"$cp" -I"$gen" -I"$_tree/external/selinux/libsepol/include" \
+		-o output/checkpolicy \
+		"$cp/checkpolicy.c" "$cp/module_compiler.c" "$cp/parse_util.c" \
+		"$cp/policy_define.c" "$cp/queue.c" \
+		"$gen/policy_parse.c" "$gen/policy_scan.c" \
+		output/liblibsepol.a -lpthread -lm
+}
+
+package() {
+	local b
+	for b in checkpolicy secilc sepolicy-analyze version_policy checkfc sefcontext_compile; do
+		install -Dm755 "output/$b" "$HOST_DIR/bin/$b"
+	done
+}
+
+sha512sums="
+3d069d7c74a024e050c81a7116f3fdc6c3f551c32d3e61fbdfb1effb831fe63ac282b228be0a4b6a2934ec9ad04c760231ef350bef267a6f92272b0aceb667a9  selinux-fbd5d3e731d34bc2ad6e5cacc43efa3a14a863c4.tar
+84ddd7d46dd2d9aa96e9b58dc153650fdd2403f73dee058f18845e66dc68878ad9d38c5e3bd720c38d9d7b143e7f380661fb8d845453e67d383e0e901cbac5fd  pcre-0198d28487954eb6dff5e2d086b3a635a4aa6e26.tar
+97fca9ee5932805ed52c1d023a4ef99dc681cafa7f110b64e3bf41e38fa16b2dbe6b072a0b216fe5d31ac2efc8aa90f71f21c2bb40b3311442c0b2ba1bde108a  sepolicy-tools-50f04a0f2c10954c74fb4df1947db338332430d8.tar
+658903c467d32eb942baada3ac5e90ec27c0c1b9aef6672c853cb03f18e20ae4f199a03281d5961d3284c1882a9c4bc341faa57716cc7d3074387965e7d02ab5  logging-336e1707c8258adf1f1c5c5511218b533f3a22e8.tar
+8d2ca7027a494164bc58683f871d017307f10cbf949e590b825eb7dca8cf75dde10b381e9c65c6e3b63aee1eef6ed060cd8c1c9394e5635eddc182bf3c8dcc46  libbase-fef4173e19d97cd4b4fc09a06bccbf800d0d3937.tar
+c8331af46f5f7e6f9345516be0de8e71882a95e5f204f3ccd8c63bcdaafafc2d5155509b2a80233bd1ddf27bea629642b87a3feb9bd11ee732b8693b33acc1fd  core-65d661b1a536701e8b118be4e9728d7b5ca727c9.tar
+a169825e53b9e12b8dec43bc426d7cea6b64213586b2cc4c0885507f3233a1807bcbc94e136d137b4c279e7b57bb5a84f7c3fd5c0ee84475617a30e79582d15b  prelude.meson
+3f06e495970227057bfe3a0ff5b5f77f3721daec88c3a7bafa006b9ec1c94d1313d8e39568e953131c15702c3489f221153f0a26f88b0193fe8c93a11c8352e8  selinux-tools.meson
+2da2f75f319fbdc2460a3e0a3f6e7c061827683ecb33224bfe0ba020cea048df2957bdc8958840af32082b959a6a1ff62174a08642b281e1c109b9a2ea1b3ea6  selinux-tools-meson.patch
+"

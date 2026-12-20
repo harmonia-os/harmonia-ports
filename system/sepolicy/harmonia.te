@@ -1,0 +1,68 @@
+# Minimal Harmonia OS platform SELinux additions.
+# Keeps all Android neverallow invariants intact.
+
+type harmonia_smoketest, domain, coredomain;
+type harmonia_smoketest_exec, exec_type, file_type, system_file_type;
+
+init_daemon_domain(harmonia_smoketest)
+
+# Smoketest runs a bash script invoking coreutils and checks boot state.
+allow harmonia_smoketest system_file:file { execute execute_no_trans map open read getattr };
+allow harmonia_smoketest shell_exec:file { execute execute_no_trans map open read getattr };
+allow harmonia_smoketest self:capability { sys_admin dac_override dac_read_search };
+allow harmonia_smoketest self:process { execmem fork getsched sigchld sigkill signal signull sigstop };
+
+# Read/write console & kernel log.
+allow harmonia_smoketest kmsg_device:chr_file rw_file_perms;
+allow harmonia_smoketest console_device:chr_file rw_file_perms;
+allow harmonia_smoketest null_device:chr_file rw_file_perms;
+allow harmonia_smoketest devpts:chr_file rw_file_perms;
+allow harmonia_smoketest ptmx_device:chr_file rw_file_perms;
+
+# Inspect boot state: mounts, cmdline, selinux enforce, binderfs, apex, linkerconfig, properties.
+allow harmonia_smoketest proc:file r_file_perms;
+allow harmonia_smoketest proc_cmdline:file r_file_perms;
+allow harmonia_smoketest proc_filesystems:file r_file_perms;
+allow harmonia_smoketest proc_mounts:file r_file_perms;
+allow harmonia_smoketest proc_stat:file r_file_perms;
+allow harmonia_smoketest proc_version:file r_file_perms;
+allow harmonia_smoketest selinuxfs:file r_file_perms;
+allow harmonia_smoketest selinuxfs:dir r_dir_perms;
+allow harmonia_smoketest sysfs:dir r_dir_perms;
+allow harmonia_smoketest sysfs:file r_file_perms;
+allow harmonia_smoketest rootfs:dir r_dir_perms;
+allow harmonia_smoketest rootfs:file r_file_perms;
+allow harmonia_smoketest tmpfs:dir { r_dir_perms create write add_name remove_name };
+allow harmonia_smoketest tmpfs:file create_file_perms;
+allow harmonia_smoketest binderfs:dir r_dir_perms;
+allow harmonia_smoketest binderfs:file r_file_perms;
+allow harmonia_smoketest binderfs_logs:dir r_dir_perms;
+allow harmonia_smoketest binderfs_logs:file r_file_perms;
+allow harmonia_smoketest apex_info_file:file r_file_perms;
+allow harmonia_smoketest apex_mnt_dir:dir r_dir_perms;
+allow harmonia_smoketest linkerconfig_file:dir r_dir_perms;
+allow harmonia_smoketest linkerconfig_file:file r_file_perms;
+allow harmonia_smoketest properties_device:dir r_dir_perms;
+allow harmonia_smoketest properties_device:file r_file_perms;
+allow harmonia_smoketest system_data_file:dir r_dir_perms;
+allow harmonia_smoketest system_data_root_file:dir r_dir_perms;
+allow harmonia_smoketest metadata_file:dir r_dir_perms;
+allow harmonia_smoketest vendor_file:dir r_dir_perms;
+allow harmonia_smoketest vendor_file:file r_file_perms;
+allow harmonia_smoketest labeledfs:filesystem getattr;
+allow harmonia_smoketest tmpfs:filesystem getattr;
+allow harmonia_smoketest proc:dir r_dir_perms;
+allow harmonia_smoketest domain:dir r_dir_perms;
+allow harmonia_smoketest domain:file r_file_perms;
+allow harmonia_smoketest block_device:dir r_dir_perms;
+allow harmonia_smoketest device:dir r_dir_perms;
+allow harmonia_smoketest device:chr_file r_file_perms;
+allow harmonia_smoketest tty_device:chr_file rw_file_perms;
+allow harmonia_smoketest serial_device:chr_file rw_file_perms;
+
+# Write smoketest output to /dev/kmsg and read/create temp files / pipes.
+allow harmonia_smoketest harmonia_smoketest_exec:file { entrypoint execute execute_no_trans map open read getattr };
+
+# Harmonia ships vndservicemanager under /usr/bin/ instead of /vendor/bin/.
+type harmonia_vndservicemanager_exec, exec_type, file_type, system_file_type;
+domain_auto_trans(init, harmonia_vndservicemanager_exec, vndservicemanager)

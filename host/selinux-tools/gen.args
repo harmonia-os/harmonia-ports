@@ -1,0 +1,19 @@
+--host
+--bp build/soong/Android.bp
+--bp external/selinux/libsepol/Android.bp
+--bp external/selinux/libselinux/Android.bp
+--bp external/selinux/secilc/Android.bp
+--bp external/pcre/Android.bp
+--bp system/sepolicy/tools/Android.bp
+--bp system/sepolicy/tools/sepolicy-analyze/Android.bp
+--bp system/logging/liblog/Android.bp
+--bp system/core/libcutils/Android.bp
+--bp system/libbase/Android.bp
+--static-binary secilc
+--static-binary sepolicy-analyze
+--static-binary version_policy
+--static-binary checkfc
+--static-binary sefcontext_compile
+--static libsepol
+--static libselinux
+--static libpcre2

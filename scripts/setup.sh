@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPTS_DIR/lib/env.sh"
 
-for tool in clang meson ninja pkgconf expat wayland-scanner apk-tools gperf cmake glib-tools rust libbase aidl hidl-gen protoc sysprop; do
+for tool in clang meson ninja pkgconf expat wayland-scanner apk-tools gperf cmake glib-tools rust libbase aidl hidl-gen protoc sysprop selinux-tools; do
 	want="$(sed -n "s/^pkgver=//p" "$PORTS_DIR/host/$tool/APKBUILD")"
 	if [ "$(cat "$HOST_DIR/.installed/$tool" 2>/dev/null)" != "$want" ]; then
 		"$SCRIPTS_DIR/build-host-pkg.sh" "host/$tool"

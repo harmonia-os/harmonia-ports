@@ -1,0 +1,7 @@
+project('selinux-tools', 'c', 'cpp',
+  version: '17.0.0',
+  default_options: ['warning_level=0', 'b_asneeded=false'])
+
+add_project_link_arguments('-lpthread', '-ldl', '-lrt', '-lm', language: ['c', 'cpp'])
+add_project_arguments('-Wno-unused-command-line-argument', '-DHAVE_REALLOCARRAY', '-Wno-error', language: ['c', 'cpp'])
+ld_r = find_program('ld.lld')

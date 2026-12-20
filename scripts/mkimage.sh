@@ -106,6 +106,16 @@ cat >> "$TF/META/misc_info.txt" <<EOF
 mke2fs_config=$IMGTOOLS/ext4_utils/mke2fs.conf
 EOF
 
+if [ -f "$ROOT/system/etc/selinux/plat_file_contexts" ]; then
+	echo ">>> compiling file_contexts.bin"
+	"$HOST_BIN/sefcontext_compile" -o "$TF/META/file_contexts.bin" \
+		"$ROOT/system/etc/selinux/plat_file_contexts"
+	echo "selinux_fc=$TF/META/file_contexts.bin" >> "$TF/META/misc_info.txt"
+	for p in $PARTS; do
+		echo "${p}_selinux_fc=$TF/META/file_contexts.bin" >> "$TF/META/misc_info.txt"
+	done
+fi
+
 # Stock images from proprietary-firmware.txt go in as they are.
 if [ -f "$DEV_DIR/proprietary-firmware.txt" ]; then
 	for img in $(sed -e 's/#.*//' -e 's/;.*//' -e '/^[[:space:]]*$/d' "$DEV_DIR/proprietary-firmware.txt"); do
